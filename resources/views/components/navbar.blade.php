@@ -30,7 +30,7 @@
                 <i class="bi bi-map me-2"></i>
                 <small>Peta Komplek</small>
             </a>
-            <a href="" class="text-secondary text-decoration-none rounded-2 px-3 py-2">
+            <a href="{{ route('admin.store')}}" class="text-secondary text-decoration-none rounded-2 px-3 py-2 {{Route::is('admin') ? 'text-white bg-primary' : 'text-secondary'}}">
                 <i class="bi bi-shield me-2"></i>
                 <small>Admin</small>
             </a>

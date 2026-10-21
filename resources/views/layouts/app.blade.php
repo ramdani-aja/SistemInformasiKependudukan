@@ -64,23 +64,30 @@
             }
         }
     </style>
-</head>
-
+</head> 
 <body>
     <div class="app-wrapper">
-        @include('components.navbar')
 
-        {{-- Konten halaman yang berubah --}}
+        @if (!request()->routeIs('login'))
+            {{-- Navbar / Sidebar --}}
+            @include('components.navbar')
+        @endif
+
         <div class="main-content">
 
-            <header class="topbar bg-white border-bottom px-4 d-flex justify-content-between align-items-center">
-                <h6 class="fw-bold mb-0">@yield('page-heading', 'Dashboard Utama')</h6>
+            @if (!request()->routeIs('login'))
+                {{-- Topbar --}}
+                <header class="topbar bg-white border-bottom px-4 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0">
+                        @yield('page-heading', 'Dashboard Utama')
+                    </h6>
 
-                <div class="text-end">
-                    <div class="fw-bold small">Arya Ramdani</div>
-                    <small class="text-secondary">Ketua RT 04</small>
-                </div>
-            </header>
+                    <div class="text-end">
+                        <div class="fw-bold small">Arya Ramdani</div>
+                        <small class="text-secondary">Ketua RT 04</small>
+                    </div>
+                </header>
+            @endif
 
             <main>
                 @yield('content')

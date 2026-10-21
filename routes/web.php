@@ -32,3 +32,8 @@ Route::get('/peta-komplek', function(){
     return view('peta-komplek');
 })->name('peta-komplek');
 Route::post('/peta-komplek', [UserController::class, 'store'])->name('peta-komplek.store');
+// Halaman Admin
+Route::get('/admin', function(){
+    return view('admin');
+})->name('admin');
+Route::post('/admin', [UserController::class, 'store'])->name('admin.store');

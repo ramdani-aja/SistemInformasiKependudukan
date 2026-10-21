@@ -88,9 +88,7 @@
                     <label for="searchWarga" class="form-label small fw-semibold">
                         Cari Nama Warga
                     </label>
-                    <input type="text" id="searchWarga"
-                           class="form-control"
-                           placeholder="Masukkan nama warga...">
+                    <input type="text" id="searchWarga" class="form-control" placeholder="Masukkan nama warga...">
                 </div>
 
                 <div class="col-12 col-lg-6">
@@ -108,8 +106,7 @@
             </div>
 
             {{-- Peta --}}
-            <div id="mapKomplek"
-                 style="height: 450px; width: 100%; border-radius: 12px;">
+            <div id="mapKomplek" style="height: 450px; width: 100%; border-radius: 12px;">
             </div>
 
             {{-- Legenda --}}
