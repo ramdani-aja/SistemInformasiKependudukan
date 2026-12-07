@@ -1,89 +1,95 @@
 @extends('layouts.app')
-@section('content')
-    <div class="container-fluid min-vh-100 d-flex justify-content-center align-items-center bg-light">
-        <div class="card border-0 shadow-sm rounded-4 p-4" style="width: 100%; max-width: 480px;">
-            <!-- Logo -->
-            <div class="d-flex justify-content-center align-items-center gap-2 mb-3">
-                <div class="bg-primary text-white rounded-3 d-flex justify-content-center align-items-center"
-                    style="width: 34px; height: 34px;">
-                    <i class="bi bi-x-circle"></i>
-                </div>
-                <div>
-                    <div class="fw-bold text-dark ">
-                        SIK RT 04/11
-                    </div>
-                    <small class="text-muted">
-                        Sistem Informasi Kependudukan
-                    </small>
-                </div>
-            </div>
 
-            <!-- Judul -->
-            <div class="text-center mb-4">
-                <h1 class="fs-4 fw-bold text-dark mb-1">
-                    Sistem Informasi Kependudukan
-                </h1>
-                <p class="text-secondary small mb-0">
-                    Silakan masuk dengan akun Administrator RT 04 RW 11
-                </p>
-            </div>
-            <!-- Form -->
-            <form action="{{ route('login.authenticate') }}" method="POST">
-                @csrf
-                <!-- Username -->
-                <div class="mb-3">
-                    <label for="username" class="form-label fw-semibold small">
-                        Username
-                    </label>
-                    <input type="text" id="username" name="username" class="form-control" placeholder="Masukkan username" value="{{ old('username') }}"
-                        required>
-                </div>
-                <!-- Password -->
-                <div class="mb-3">
-                    <label for="password" class="form-label fw-semibold small">
-                        Password
-                    </label>
-                    <div class="position-relative">
-                        <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            class="form-control"
-                            placeholder="Masukkan password"
-                            required
-                        >
-                        <button type="button" class="btn position-absolute top-50 end-0 translate-middle-y border-0 text-secondary"
-                            onclick="togglePassword()" >
-                            <i class="bi bi-eye-slash" id="passwordIcon"></i>
-                        </button>
+@section('content')
+    <div class="login-page min-vh-100 d-flex align-items-center justify-content-center py-5 px-3">
+        <div class="card border-0" style="width: 100%; max-width: 460px; background: rgba(255,255,255,.96);">
+            <div class="card-body p-4 p-md-5">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <div class="auth-brand-mark">
+                        <i class="bi bi-geo-alt-fill"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark" style="letter-spacing: -.02em;">SIK RT 04/11</div>
+                        <small class="text-secondary">Sistem Informasi Kependudukan</small>
                     </div>
                 </div>
-                <!-- Ingat Saya & Lupa Password -->
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div class="form-check">
-                        <input
-                            class="form-check-input"
-                            type="checkbox"
-                            id="remember"
-                            name="remember"
-                        >
-                        <label
-                            class="form-check-label small text-secondary"
-                            for="remember"
-                        >
-                            Ingat Saya
+
+                <div class="mb-4">
+                    <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle mb-3 px-3 py-2">
+                        <i class="bi bi-shield-check me-1"></i>RT 04 / RW 11
+                    </span>
+                    <h1 class="h3 fw-bold text-dark mb-2" style="letter-spacing: -.03em;">
+                        Masuk ke Dashboard
+                    </h1>
+                    <p class="text-secondary mb-0 small">
+                        Masuk dengan akun Anda untuk melanjutkan ke layanan kependudukan.
+                    </p>
+                </div>
+
+                <form action="{{ route('login.authenticate') }}" method="POST">
+                    @csrf
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label fw-semibold small text-dark">
+                            Email
                         </label>
+                        <input type="email" id="email" name="email" class="form-control" placeholder="Masukkan email"
+                               value="{{ old('email') }}" autocomplete="email" required>
+                        @error('email')
+                            <div class="text-danger small mt-1">{{ $message }}</div>
+                        @enderror
                     </div>
-                    <a href="#" class="text-primary text-decoration-none small">
-                        Lupa Password?
-                    </a>
-                </div>
-                <!-- Tombol -->
-                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
-                    Masuk Ke Dashboard
-                </button>
-            </form>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label fw-semibold small text-dark">
+                            Password
+                        </label>
+                        <div class="position-relative">
+                            <input type="password"
+                                   id="password"
+                                   name="password"
+                                   class="form-control pe-5"
+                                   placeholder="Masukkan password"
+                                   autocomplete="current-password"
+                                   required>
+                            <button type="button"
+                                    id="togglePassword"
+                                    class="btn position-absolute top-50 end-0 translate-middle-y border-0 bg-transparent text-secondary px-3"
+                                    aria-label="Tampilkan password"
+                                    aria-pressed="false">
+                                <i class="bi bi-eye-slash" id="passwordIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold mb-3">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Masuk Ke Dashboard
+                    </button>
+
+                    <div class="text-center small">
+                        <span class="text-secondary">Belum punya akun warga?</span>
+                        <a href="{{ route('register') }}" class="fw-semibold text-decoration-none ms-1">Daftar di sini</a>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
-@endsection()
+    <script>
+        const togglePassword = document.getElementById('togglePassword');
+
+        if (togglePassword) {
+            togglePassword.addEventListener('click', function () {
+                const passwordInput = document.getElementById('password');
+                const passwordIcon = document.getElementById('passwordIcon');
+                const isPasswordHidden = passwordInput.type === 'password';
+
+                passwordInput.type = isPasswordHidden ? 'text' : 'password';
+                passwordIcon.classList.toggle('bi-eye', isPasswordHidden);
+                passwordIcon.classList.toggle('bi-eye-slash', !isPasswordHidden);
+                this.setAttribute('aria-label', isPasswordHidden ? 'Sembunyikan password' : 'Tampilkan password');
+                this.setAttribute('aria-pressed', String(isPasswordHidden));
+            });
+        }
+    </script>
+@endsection

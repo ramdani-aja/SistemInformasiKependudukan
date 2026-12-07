@@ -2,43 +2,57 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Keluarga;
+use App\Models\Rumah;
 use App\Models\Warga;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class PetaKomplekController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        $query = Warga::query()
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude');
+        $isAdmin = $request->user()?->role === 'admin';
+        $wargaTerpilih = null;
 
-        // Filter berdasarkan nama warga
-        if ($request->filled('nama')) {
-            $query->where(
-                'nama',
-                'like',
-                '%' . $request->nama . '%'
-            );
+        if ($request->query('warga')) {
+            $query = Warga::query();
+
+            if ($isAdmin) {
+                $query->with('keluarga.rumah.komplek');
+            } else {
+                $query->select(['id', 'nama', 'keluarga_id'])->with([
+                    'keluarga:id,rumah_id',
+                    'keluarga.rumah:id,komplek_id,nomor_rumah,latitude,longitude',
+                    'keluarga.rumah.komplek:id,nama_komplek',
+                ]);
+            }
+
+            $wargaTerpilih = $query->findOrFail($request->query('warga'));
         }
 
-        // Filter berdasarkan komplek
-        if (
-            $request->filled('komplek') &&
-            $request->komplek !== 'Semua'
-        ) {
-            $query->where('komplek', $request->komplek);
-        }
+        $rumahTerpilihId = $wargaTerpilih?->keluarga?->rumah_id;
+        $lokasiRumah = Rumah::with(['komplek', 'keluarga.warga'])
+            ->get()
+            ->map(fn (Rumah $rumah) => [
+                'id' => $rumah->id,
+                'komplek' => $rumah->komplek?->nama_komplek,
+                'nomor' => $rumah->nomor_rumah,
+                'alamat' => $isAdmin ? $rumah->alamat : null,
+                'latitude' => $rumah->latitude,
+                'longitude' => $rumah->longitude,
+                'warga' => $rumah->keluarga
+                    ->flatMap(fn (Keluarga $keluarga) => $keluarga->warga)
+                    ->pluck('nama')
+                    ->unique()
+                    ->values(),
+            ]);
 
-        $warga = $query->get([
-            'id',
-            'nama',
-            'komplek',
-            'nomor_rumah',
-            'latitude',
-            'longitude',
-        ]);
-
-        return view('peta-komplek', compact('warga'));
+        return view('warga.peta-komplek', compact(
+            'lokasiRumah',
+            'rumahTerpilihId',
+            'wargaTerpilih',
+            'isAdmin'
+        ));
     }
 }

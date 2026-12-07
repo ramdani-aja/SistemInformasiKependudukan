@@ -10,16 +10,16 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::create('dokumen', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('warga_id')->constrained('warga')->cascadeOnDelete();
-        $table->enum('jenis_dokumen', ['KTP','KK']);
-        $table->string('nama_file')->nullable();
-        $table->string('file_path')->nullable();
-        $table->timestamps();
-    });
-}
+    {
+        Schema::create('dokumen', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('warga_id')->constrained('warga')->cascadeOnDelete();
+            $table->enum('jenis_dokumen', ['KTP', 'KK']);
+            $table->string('nama_file')->nullable();
+            $table->string('file_path')->nullable();
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.

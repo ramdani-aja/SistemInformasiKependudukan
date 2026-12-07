@@ -1,0 +1,210 @@
+@extends('layouts.app')
+
+@section('title', 'Dashboard Warga - SIK RT 04/11')
+
+@section('content')
+<div class="container py-4">
+    <!-- TOP HEADER BANNER -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 text-white overflow-hidden resident-hero">
+        <div class="card-body p-4 p-md-5 position-relative">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4 position-relative z-1">
+                <div>
+                    <span class="badge bg-white text-primary mb-2 px-3 py-2 rounded-pill fw-bold shadow-sm">
+                        <i class="bi bi-mortarboard-fill me-1"></i> Portal Warga RT 04/11
+                    </span>
+                    <h1 class="fw-bold display-6 mb-2">Halo, {{ Auth::user()->name }}! 👋</h1>
+                    <p class="mb-0 text-white-50 lead fs-6">
+                        Selamat datang kembali di sistem informasi kependudukan lingkungan Ciburuy.
+                    </p>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="bg-white bg-opacity-15 px-3 py-2 rounded-3 border border-white border-opacity-25">
+                        <small class="d-block text-black-50 mb-1">Status akun Anda</small>
+                        <span class="d-flex align-items-center fw-bold text-success">
+                            <i class="bi bi-check-circle-fill text-success me-2" aria-hidden="true"></i>
+                            Aktif
+                        </span>
+                        <small class="d-block text-black-50 mt-1">
+                            Akun siap digunakan untuk layanan warga.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="row g-4">
+        <!-- LEFT COLUMN: PROFIL WARGA -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <div class="resident-avatar fw-bold fs-3 mb-3">
+                            {{ substr(Auth::user()->name, 0, 1) }}
+                        </div>
+                        <h4 class="fw-bold text-dark mb-1">{{ Auth::user()->name }}</h4>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill">
+                            Warga RT 04 / RW 11
+                        </span>
+                    </div>
+
+                    @php
+                        $warga = Auth::user()->warga;
+                    @endphp
+
+                    @if($warga)
+                        <div class="d-flex flex-column gap-3">
+                            <div class="p-3 bg-light rounded-3 border border-light">
+                                <small class="text-muted d-block mb-1">Nomor Induk Kependudukan (NIK)</small>
+                                <span class="fw-bold text-dark font-monospace">{{ $warga->nik }}</span>
+                            </div>
+
+                            <div class="p-3 bg-light rounded-3 border border-light">
+                                <small class="text-muted d-block mb-1">Tempat / Tanggal Lahir</small>
+                                <span class="fw-semibold text-dark">{{ $warga->tempat_lahir ?? '-' }}, {{ $warga->tanggal_lahir?->format('d-m-Y') ?? '-' }}</span>
+                            </div>
+
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <div class="p-3 bg-light rounded-3 border border-light">
+                                        <small class="text-muted d-block mb-1">Jenis Kelamin</small>
+                                        <span class="fw-semibold text-dark">{{ $warga->jenis_kelamin ?? '-' }}</span>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-3 bg-light rounded-3 border border-light">
+                                        <small class="text-muted d-block mb-1">Hubungan</small>
+                                        <span class="fw-semibold text-dark">{{ $warga->hubungan_keluarga ?? '-' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-light rounded-3 border border-light">
+                                <small class="text-muted d-block mb-1">Nomor Telepon / HP</small>
+                                <span class="fw-semibold text-dark">{{ $warga->no_hp ?? '-' }}</span>
+                            </div>
+                        </div>
+                    @else
+                        <div class="alert alert-warning text-center small mb-0">
+                            <i class="bi bi-exclamation-triangle me-1"></i> Data kependudukan belum terhubung dengan akun Anda. Hubungi Admin RT.
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: STATS & QUICK ACCESS -->
+        <div class="col-lg-8">
+            <div class="d-flex flex-column gap-4 h-100">
+                <!-- PROGRESS & STATS CARDS -->
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <div class="p-2 rounded-3 bg-primary-subtle text-primary">
+                                    <i class="bi bi-shield-fill-check fs-5"></i>
+                                </div>
+                                <span class="text-muted small fw-semibold">Verifikasi</span>
+                            </div>
+                            <h4 class="fw-bold text-success mb-0">Terverifikasi</h4>
+                            <small class="text-muted">Akun resmi warga</small>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <div class="p-2 rounded-3 bg-primary-subtle text-primary">
+                                    <i class="bi bi-houses-fill fs-5"></i>
+                                </div>
+                                <span class="text-muted small fw-semibold">Komplek</span>
+                            </div>
+                            <h4 class="fw-bold text-dark mb-0">E1, E2, E3</h4>
+                            <small class="text-muted">Wilayah RT 04 / RW 11</small>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <div class="p-2 rounded-3 bg-warning-subtle text-warning">
+                                    <i class="bi bi-bell-fill fs-5"></i>
+                                </div>
+                                <span class="text-muted small fw-semibold">Informasi</span>
+                            </div>
+                            <h4 class="fw-bold text-dark mb-0">Aman & Tertib</h4>
+                            <small class="text-muted">Lingkungan kondusif</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- QUICK NAVIGATION CARDS -->
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white flex-grow-1">
+                    <h5 class="fw-bold text-dark mb-3">Akses Cepat Warga</h5>
+                    <p class="text-secondary small mb-4">
+                        Gunakan tombol navigasi di bawah ini untuk melihat daftar warga komplek, peta lokasi rumah, atau kembali ke halaman utama situs.
+                    </p>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <a href="{{ route('warga.data-warga') }}" class="card border text-decoration-none h-100 p-3 rounded-3 shadow-none transition-all hover-card">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="p-3 bg-primary-subtle text-primary rounded-3">
+                                        <i class="bi bi-people-fill fs-4"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-1">Data Warga</h6>
+                                        <small class="text-muted">Daftar penduduk</small>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+
+                        <div class="col-md-4">
+                            <a href="{{ route('warga.peta-komplek') }}" class="card border text-decoration-none h-100 p-3 rounded-3 shadow-none transition-all hover-card">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="p-3 bg-success-subtle text-success rounded-3">
+                                        <i class="bi bi-map-fill fs-4"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-1">Peta Komplek</h6>
+                                        <small class="text-muted">Blok E1, E2, E3</small>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+
+                        <div class="col-md-4">
+                            <a href="{{ route('home') }}" class="card border text-decoration-none h-100 p-3 rounded-3 shadow-none transition-all hover-card">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="p-3 bg-warning-subtle text-warning rounded-3">
+                                        <i class="bi bi-house-door-fill fs-4"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-1">Landing Page</h6>
+                                        <small class="text-muted">Beranda utama</small>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 rounded-4 bg-light border border-light d-flex align-items-center justify-content-between flex-wrap gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 45px; height: 45px;">
+                                <i class="bi bi-shield-lock-fill"></i>
+                            </div>
+                            <div>
+                                <h6 class="fw-bold mb-0">Keamanan & Privasi Data</h6>
+                                <small class="text-muted">Data NIK dan dokumen warga dijaga kerahasiaannya oleh pengurus RT.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@endsection

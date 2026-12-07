@@ -10,16 +10,16 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::create('keluarga', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('rumah_id')->constrained('rumah')->cascadeOnDelete();
-        $table->string('no_kk', 20)->unique();
-        $table->string('nama_kk', 100);
-        $table->string('dokumen_kk')->nullable();
-        $table->timestamps();
-    });
-}
+    {
+        Schema::create('keluarga', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('rumah_id')->constrained('rumah')->cascadeOnDelete();
+            $table->string('no_kk', 20)->unique();
+            $table->string('nama_kk', 100);
+            $table->string('dokumen_kk')->nullable();
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.

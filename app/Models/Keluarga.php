@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Keluarga extends Model
 {
@@ -23,5 +24,10 @@ class Keluarga extends Model
     public function warga()
     {
         return $this->hasMany(Warga::class);
+    }
+
+    public function dokumen(): HasMany
+    {
+        return $this->hasMany(Dokumen::class);
     }
 }

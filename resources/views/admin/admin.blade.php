@@ -26,7 +26,7 @@
                 </div>
 
                 <div>
-                    <h5 class="fw-bold mb-1">Admin RT 04</h5>
+                    <h5 class="fw-bold mb-1">{{ auth()->user()->name }}</h5>
                     <p class="text-secondary mb-2">
                         Administrator Sistem
                     </p>
@@ -39,41 +39,63 @@
         </div>
     </div>
 
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+    @endif
+
     <div class="row g-4">
 
         {{-- Informasi Akun --}}
         <div class="col-12 col-lg-7">
             <div class="card border-0 shadow-sm rounded-4 h-100">
                 <div class="card-body p-4">
+                    <a href="{{ route('admin.users') }}" class="btn btn-primary mb-3">
+                        <i class="bi bi-people-fill me-1"></i> Kelola & Verifikasi Akun Warga
+                    </a>
+
                     <h5 class="fw-bold mb-1">Informasi Akun</h5>
                     <p class="text-secondary small mb-4">
                         Informasi administrator yang mengelola sistem.
                     </p>
 
-                    <form action="{{ route('admin.store') }}" method="POST">
+                    <form action="{{ route('admin.profile.update') }}" method="POST">
                         @csrf
+                        @method('PUT')
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">
                                 Nama Lengkap
                             </label>
-                            <input type="text" name="name" class="form-control" value="Arya Ramdani"
-                                required>
+                            <input type="text" name="name" class="form-control"
+                                value="{{ old('name', auth()->user()->name) }}" required>
+                            @error('name')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">
-                                Username
+                                Email
                             </label>
-                            <input type="text" name="username" class="form-control" placeholder="Masukkan username"
-                                required>
+                            <input type="email" name="email" class="form-control"
+                                value="{{ old('email', auth()->user()->email) }}" required>
+                            @error('email')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">
                                 Jabatan
                             </label>
-                            <input type="text" class="form-control" value="Ketua RT 04" readonly>
+                            <input type="text" name="jabatan" class="form-control"
+                                value="{{ old('jabatan', auth()->user()->jabatan ?? 'Ketua RT 04') }}" required maxlength="100">
+                            @error('jabatan')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="mb-4">
@@ -106,8 +128,9 @@
                         akun administrator.
                     </p>
 
-                    <form action="#" method="POST">
+                    <form action="{{ route('admin.password.update') }}" method="POST">
                         @csrf
+                        @method('PUT')
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">
@@ -115,6 +138,9 @@
                             </label>
                             <input type="password" name="current_password" class="form-control" placeholder="Masukkan password saat ini"
                                 required>
+                            @error('current_password')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="mb-3">
@@ -123,6 +149,9 @@
                             </label>
                             <input type="password" name="password" class="form-control" placeholder="Masukkan password baru"
                                 required>
+                            @error('password')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="mb-4">

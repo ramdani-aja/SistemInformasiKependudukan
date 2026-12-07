@@ -10,17 +10,17 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::create('rumah', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('komplek_id')->constrained('komplek')->cascadeOnDelete();
-        $table->string('nomor_rumah', 20);
-        $table->text('alamat')->nullable();
-        $table->decimal('latitude', 10, 8)->nullable();
-        $table->decimal('longitude', 11, 8)->nullable();
-        $table->timestamps();
-    });
-}
+    {
+        Schema::create('rumah', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('komplek_id')->constrained('komplek')->cascadeOnDelete();
+            $table->string('nomor_rumah', 20);
+            $table->text('alamat')->nullable();
+            $table->decimal('latitude', 10, 8)->nullable();
+            $table->decimal('longitude', 11, 8)->nullable();
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.
