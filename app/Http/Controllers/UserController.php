@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kegiatan;
+use App\Models\Keluarga;
 use App\Models\Pengumuman;
 use App\Models\User;
 use App\Models\Warga;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -17,45 +19,55 @@ class UserController extends Controller
     public function authenticate(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'email', 'max:255'],
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials)) {
-            $user = Auth::user();
-
-            if ($user->status === 'pending') {
-                Auth::logout();
-
-                return back()
-                    ->withErrors(['email' => 'Akun Anda masih menunggu persetujuan dari Administrator.'])
-                    ->onlyInput('email');
-            }
-
-            if ($user->status === 'rejected') {
-                Auth::logout();
-
-                return back()
-                    ->withErrors(['email' => 'Akun Anda telah ditolak oleh Administrator.'])
-                    ->onlyInput('email');
-            }
-
-            $request->session()->regenerate();
-
-            if ($user->role === 'admin') {
-                return redirect()
-                    ->intended(route('dashboard'))
-                    ->with('success', 'Selamat datang, Administrator RT 04/11!');
-            }
-
-            return redirect()
-                ->intended(route('warga.dashboard'))
-                ->with('success', 'Selamat datang, Warga RT 04/11!');
+        if (! Auth::attempt($credentials)) {
+            return back()
+                ->withErrors(['email' => 'Email atau password salah.'])
+                ->onlyInput('email');
         }
 
-        return back()
-            ->withErrors(['email' => 'Email atau password salah.'])
-            ->onlyInput('email');
+        $user = Auth::user();
+
+        if ($user->status !== 'active') {
+            Auth::logout();
+
+            if ($user->status === 'pending') {
+                $message = 'Akun Anda masih menunggu persetujuan dari Administrator.';
+            } elseif ($user->status === 'rejected') {
+                $message = 'Akun Anda telah ditolak oleh Administrator.';
+            } else {
+                $message = 'Akun Anda belum aktif. Hubungi Administrator.';
+            }
+
+            return back()
+                ->withErrors(['email' => $message])
+                ->onlyInput('email');
+        }
+
+        if (! in_array($user->role, ['admin', 'warga'], true)) {
+            Auth::logout();
+
+            return back()
+                ->withErrors(['email' => 'Role akun tidak dikenali. Hubungi Administrator.'])
+                ->onlyInput('email');
+        }
+
+        $request->session()->regenerate();
+
+        if ($user->role === 'admin') {
+            $dashboardRoute = 'dashboard';
+            $welcomeMessage = 'Selamat datang, Administrator RT 05/11!';
+        } else {
+            $dashboardRoute = 'warga.dashboard';
+            $welcomeMessage = 'Selamat datang, Warga RT 05/11!';
+        }
+
+        return redirect()
+            ->intended(route($dashboardRoute))
+            ->with('success', $welcomeMessage);
     }
 
     public function showRegister()
@@ -65,7 +77,7 @@ class UserController extends Controller
 
     public function register(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'nik' => ['required', 'string', 'regex:/^[0-9]{16}$/'],
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -79,33 +91,60 @@ class UserController extends Controller
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
-        $warga = Warga::where('nik', $request->nik)->first();
+        $error = $this->createFamilyAccount($data);
 
-        if (! $warga) {
+        if ($error !== null) {
             return back()
-                ->withErrors(['nik' => 'NIK tidak terdaftar sebagai warga RT 04/11.'])
+                ->withErrors(['nik' => $error])
                 ->withInput();
         }
-
-        $existingUser = User::where('warga_id', $warga->id)->first();
-        if ($existingUser) {
-            return back()
-                ->withErrors(['nik' => 'NIK ini sudah terdaftar dengan akun lain.'])
-                ->withInput();
-        }
-
-        User::create([
-            'name' => $warga->nama,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => 'warga',
-            'status' => 'pending',
-            'warga_id' => $warga->id,
-        ]);
 
         return redirect()
             ->route('login')
             ->with('success', 'Pendaftaran berhasil! Silakan tunggu persetujuan dari Administrator.');
+    }
+
+    private function createFamilyAccount(array $data): ?string
+    {
+        return DB::transaction(function () use ($data): ?string {
+            $kepalaKeluarga = Warga::where('nik', $data['nik'])->first();
+
+            if (! $kepalaKeluarga) {
+                return 'NIK tidak terdaftar sebagai warga RT 05/11.';
+            }
+
+            if ($kepalaKeluarga->hubungan_keluarga !== 'Kepala Keluarga') {
+                return 'NIK yang digunakan harus milik kepala keluarga.';
+            }
+
+            if (! $kepalaKeluarga->keluarga_id) {
+                return 'Data keluarga kepala keluarga belum tersedia. Hubungi Admin.';
+            }
+
+            $keluarga = Keluarga::whereKey($kepalaKeluarga->keluarga_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $keluarga) {
+                return 'Data keluarga tidak ditemukan. Hubungi Admin.';
+            }
+
+            if (User::where('keluarga_id', $keluarga->id)->exists()) {
+                return 'Keluarga ini sudah memiliki akun. Silakan masuk menggunakan email.';
+            }
+
+            User::create([
+                'name' => $kepalaKeluarga->nama,
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => 'warga',
+                'status' => 'pending',
+                'warga_id' => $kepalaKeluarga->id,
+                'keluarga_id' => $keluarga->id,
+            ]);
+
+            return null;
+        });
     }
 
     public function logout(Request $request): RedirectResponse
@@ -164,13 +203,15 @@ class UserController extends Controller
         $search = $request->input('search');
         $status = $request->input('status');
 
-        $query = User::with('warga.keluarga.rumah.komplek')->where('role', 'warga');
+        $query = User::with(['warga', 'keluarga.rumah.komplek'])
+            ->where('role', 'warga');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhereHas('warga', fn ($wq) => $wq->where('nik', 'like', "%{$search}%"));
+                    ->orWhereHas('warga', fn ($wq) => $wq->where('nik', 'like', "%{$search}%"))
+                    ->orWhereHas('keluarga', fn ($kq) => $kq->where('no_kk', 'like', "%{$search}%"));
             });
         }
 
@@ -198,18 +239,28 @@ class UserController extends Controller
 
     public function approveUser(string $id)
     {
-        $user = User::findOrFail($id);
-        $user->update(['status' => 'active']);
+        $this->updatePendingWargaStatus($id, 'active');
 
         return back()->with('success', 'Akun warga berhasil disetujui (aktif).');
     }
 
     public function rejectUser(string $id)
     {
-        $user = User::findOrFail($id);
-        $user->update(['status' => 'rejected']);
+        $this->updatePendingWargaStatus($id, 'rejected');
 
         return back()->with('success', 'Akun warga ditolak.');
+    }
+
+    private function updatePendingWargaStatus(string $id, string $status): void
+    {
+        DB::transaction(function () use ($id, $status): void {
+            $user = User::where('role', 'warga')
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            $user->update(['status' => $status]);
+        });
     }
 
     public function home(Request $request)
@@ -240,9 +291,13 @@ class UserController extends Controller
         return view('home', compact('hasilWarga', 'pengumuman', 'kegiatan'));
     }
 
-    public function wargaDashboard()
+    public function wargaDashboard(Request $request)
     {
         $today = now(config('app.timezone'))->toDateString();
+        $keluarga = $request->user()
+            ->keluarga()
+            ->with(['warga.dokumen', 'dokumen'])
+            ->first();
         $pengumuman = Pengumuman::where('status', 'published')
             ->latest('published_at')
             ->take(5)
@@ -251,6 +306,11 @@ class UserController extends Controller
             ->take(6)
             ->get();
 
-        return view('warga.dashboard', compact('pengumuman', 'kegiatan', 'today'));
+        return view('warga.dashboard', compact(
+            'keluarga',
+            'pengumuman',
+            'kegiatan',
+            'today'
+        ));
     }
 }

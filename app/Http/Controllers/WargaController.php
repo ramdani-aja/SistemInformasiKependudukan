@@ -7,6 +7,8 @@ use App\Models\Keluarga;
 use App\Models\Komplek;
 use App\Models\Rumah;
 use App\Models\Warga;
+use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -62,21 +64,26 @@ class WargaController extends Controller
     {
         // 1. Validasi data kepala keluarga dan rumah.
         $data = $request->validate([
-            'nama_lengkap' => ['required', 'string', 'max:100'],
-            'nik' => ['required', 'string', 'max:20', 'unique:warga,nik'],
+            'nama_lengkap' => ['required', 'string', 'max:100', 'regex:/^(?=.*[\p{L}\p{M}])[\p{L}\p{M}\s\'.-]+$/u'],
+            'nik' => ['required', 'string', 'regex:/^[0-9]{16}$/', 'unique:warga,nik'],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
-            'tanggal_lahir' => ['nullable', 'date'],
+            'tanggal_lahir' => ['nullable', 'date', 'before:today'],
             'jenis_kelamin' => ['nullable', 'in:Laki-laki,Perempuan'],
             'agama' => ['nullable', 'string', 'max:30'],
-            'no_hp' => ['nullable', 'string', 'max:20'],
+            'no_hp' => ['required', 'string', 'max:20', 'regex:/^\+62[0-9]{8,13}$/'],
 
             'status_pernikahan' => [
                 'required',
                 'in:Belum Menikah,Menikah',
             ],
 
-            'asal_warga' => ['nullable', 'in:Asli Ciburuy,Pendatang'],
-            'asal_daerah' => ['nullable', 'string', 'max:100'],
+            'asal_warga' => ['required', 'in:Asli Ciburuy,Pendatang'],
+            'asal_daerah' => [
+                'exclude_unless:asal_warga,Pendatang',
+                'required_if:asal_warga,Pendatang',
+                'string',
+                'max:100',
+            ],
             'tahun_mulai_tinggal' => [
                 'nullable', 'integer', 'digits:4',
             ],
@@ -87,33 +94,50 @@ class WargaController extends Controller
             'alamat' => ['nullable', 'string'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
-            'no_kk' => ['required', 'string', 'max:20', 'unique:keluarga,no_kk'],
+            'no_kk' => ['required', 'string', 'regex:/^[0-9]{16}$/', 'unique:keluarga,no_kk'],
 
             // Pasangan.
             'nama_pasangan' => [
                 'nullable', 'required_if:status_pernikahan,Menikah',
-                'string', 'max:100',
+                'string', 'max:100', 'regex:/^(?=.*[\p{L}\p{M}])[\p{L}\p{M}\s\'.-]+$/u',
             ],
             'nik_pasangan' => [
                 'nullable', 'required_if:status_pernikahan,Menikah',
-                'string', 'max:20', 'unique:warga,nik',
+                'string', 'regex:/^[0-9]{16}$/', 'unique:warga,nik',
             ],
-            'tanggal_lahir_pasangan' => ['nullable', 'date'],
+            'tanggal_lahir_pasangan' => [
+                'nullable',
+                'required_if:status_pernikahan,Menikah',
+                'date',
+                'before:today',
+            ],
+            'foto_ktp_pasangan' => [
+                'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048',
+            ],
 
             // Anak. Form menggunakan array anak[nama][], dan seterusnya.
             'anak' => ['nullable', 'array'],
             'anak.nama' => ['nullable', 'array'],
-            'anak.nama.*' => ['nullable', 'string', 'max:100'],
+            'anak.nama.*' => [
+                'nullable', 'string', 'max:100',
+                'regex:/^(?=.*[\p{L}\p{M}])[\p{L}\p{M}\s\'.-]+$/u',
+            ],
             'anak.nik' => ['nullable', 'array'],
             'anak.nik.*' => [
                 'nullable', 'required_with:anak.nama.*',
-                'string', 'max:20', 'distinct', 'unique:warga,nik',
+                'string', 'regex:/^[0-9]{16}$/', 'distinct', 'unique:warga,nik',
             ],
             'anak.tanggal_lahir' => ['nullable', 'array'],
-            'anak.tanggal_lahir.*' => ['nullable', 'date'],
+            'anak.tanggal_lahir.*' => [
+                'nullable', 'required_with:anak.nama.*', 'date', 'before:today',
+            ],
             'anak.jenis_kelamin' => ['nullable', 'array'],
             'anak.jenis_kelamin.*' => [
                 'nullable', 'in:Laki-laki,Perempuan',
+            ],
+            'anak.foto_ktp' => ['nullable', 'array'],
+            'anak.foto_ktp.*' => [
+                'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048',
             ],
 
             // Dokumen.
@@ -123,26 +147,93 @@ class WargaController extends Controller
             'foto_kk' => [
                 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048',
             ],
+        ], [
+            'nama_lengkap.regex' => 'Nama hanya boleh berisi huruf dan tanda pemisah nama.',
+            'nik.regex' => 'NIK harus tepat 16 digit angka.',
+            'tanggal_lahir.before' => 'Tanggal lahir harus sebelum hari ini.',
+            'no_hp.required' => 'Nomor handphone wajib diisi.',
+            'no_hp.regex' => 'Nomor handphone harus diawali +62 dan diikuti angka.',
+            'no_kk.required' => 'Nomor KK wajib diisi.',
+            'no_kk.regex' => 'Nomor KK harus tepat 16 digit angka.',
+            'asal_daerah.required_if' => 'Asal daerah wajib diisi untuk warga pendatang.',
+            'nama_pasangan.regex' => 'Nama pasangan hanya boleh berisi huruf dan tanda pemisah nama.',
+            'nik_pasangan.regex' => 'NIK pasangan harus tepat 16 digit angka.',
+            'tanggal_lahir_pasangan.required_if' => 'Tanggal lahir pasangan wajib diisi.',
+            'tanggal_lahir_pasangan.before' => 'Tanggal lahir pasangan harus sebelum hari ini.',
+            'anak.nama.*.regex' => 'Nama anak hanya boleh berisi huruf dan tanda pemisah nama.',
+            'anak.nik.*.regex' => 'NIK anak harus tepat 16 digit angka.',
+            'anak.tanggal_lahir.*.required_with' => 'Tanggal lahir anak wajib diisi.',
+            'anak.tanggal_lahir.*.before' => 'Tanggal lahir anak harus sebelum hari ini.',
         ]);
 
+        $dataAnak = $data['anak'] ?? [];
+        $indeksAnakDenganData = array_unique(array_merge(
+            array_keys($dataAnak['nik'] ?? []),
+            array_keys($dataAnak['tanggal_lahir'] ?? []),
+            array_keys($dataAnak['jenis_kelamin'] ?? []),
+            array_keys($dataAnak['foto_ktp'] ?? [])
+        ));
+
+        foreach ($indeksAnakDenganData as $index) {
+            $namaAnak = trim($dataAnak['nama'][$index] ?? '');
+            $adaDataAnak = ! empty($dataAnak['nik'][$index])
+                || ! empty($dataAnak['tanggal_lahir'][$index])
+                || ! empty($dataAnak['jenis_kelamin'][$index])
+                || ! empty($dataAnak['foto_ktp'][$index]);
+
+            if ($adaDataAnak && $namaAnak === '') {
+                return back()
+                    ->withErrors([
+                        "anak.nama.{$index}" => 'Nama anak wajib diisi jika data anak lainnya diisi.',
+                    ])
+                    ->withInput();
+            }
+        }
+
         // Jangan membuat anggota keluarga tanpa nama.
-        $anak = collect($data['anak']['nama'] ?? [])
+        $anak = collect($dataAnak['nama'] ?? [])
             ->map(function ($nama, $index) use ($data) {
                 return [
                     'nama' => trim($nama ?? ''),
                     'nik' => $data['anak']['nik'][$index] ?? null,
                     'tanggal_lahir' => $data['anak']['tanggal_lahir'][$index] ?? null,
                     'jenis_kelamin' => $data['anak']['jenis_kelamin'][$index] ?? null,
+                    'foto_ktp' => $data['anak']['foto_ktp'][$index] ?? null,
                 ];
             })
-            ->filter(fn ($item) => $item['nama'] !== '')
-            ->values();
+            ->filter(fn ($item) => $item['nama'] !== '');
 
         // Periksa kembali agar setiap anak yang diisi memiliki NIK.
-        foreach ($anak as $item) {
+        foreach ($anak as $index => $item) {
             if (empty($item['nik'])) {
                 return back()
-                    ->withErrors(['anak' => 'NIK setiap anak wajib diisi.'])
+                    ->withErrors([
+                        "anak.nik.{$index}" => 'NIK setiap anak wajib diisi.',
+                    ])
+                    ->withInput();
+            }
+        }
+
+        if (
+            $request->hasFile('foto_ktp_pasangan')
+            && ! $this->isOverSeventeen($data['tanggal_lahir_pasangan'] ?? null)
+        ) {
+            return back()
+                ->withErrors([
+                    'foto_ktp_pasangan' => 'KTP hanya dapat diunggah untuk pasangan yang berusia lebih dari 17 tahun.',
+                ])
+                ->withInput();
+        }
+
+        foreach ($anak as $index => $item) {
+            if (
+                $item['foto_ktp']
+                && ! $this->isAtLeastSeventeen($item['tanggal_lahir'])
+            ) {
+                return back()
+                    ->withErrors([
+                        "anak.foto_ktp.{$index}" => 'KTP hanya dapat diunggah untuk anak yang berusia minimal 17 tahun.',
+                    ])
                     ->withInput();
             }
         }
@@ -205,11 +296,12 @@ class WargaController extends Controller
                 ]);
 
                 // 6. Simpan pasangan jika statusnya menikah.
+                $pasangan = null;
                 if (
                     $data['status_pernikahan'] === 'Menikah'
                     && ! empty($data['nama_pasangan'])
                 ) {
-                    Warga::create([
+                    $pasangan = Warga::create([
                         'keluarga_id' => $keluarga->id,
                         'nama' => $data['nama_pasangan'],
                         'nik' => $data['nik_pasangan'],
@@ -223,9 +315,18 @@ class WargaController extends Controller
                     ]);
                 }
 
+                if ($pasangan && $request->hasFile('foto_ktp_pasangan')) {
+                    $this->storeDocument(
+                        $request->file('foto_ktp_pasangan'),
+                        'KTP',
+                        ['warga_id' => $pasangan->id],
+                        $filePaths
+                    );
+                }
+
                 // 7. Simpan semua anak dengan keluarga_id yang sama.
                 foreach ($anak as $item) {
-                    Warga::create([
+                    $anggota = Warga::create([
                         'keluarga_id' => $keluarga->id,
                         'nama' => $item['nama'],
                         'nik' => $item['nik'],
@@ -238,39 +339,34 @@ class WargaController extends Controller
                         'asal_daerah' => $data['asal_daerah'] ?? null,
                         'tahun_mulai_tinggal' => $data['tahun_mulai_tinggal'] ?? null,
                     ]);
+
+                    if ($item['foto_ktp']) {
+                        $this->storeDocument(
+                            $item['foto_ktp'],
+                            'KTP',
+                            ['warga_id' => $anggota->id],
+                            $filePaths
+                        );
+                    }
                 }
 
                 // 8. Simpan dokumen yang tersedia.
-                foreach ([
-                    'foto_ktp' => 'KTP',
-                    'foto_kk' => 'KK',
-                ] as $field => $jenis) {
-                    if ($request->hasFile($field)) {
-                        $file = $request->file($field);
-                        $path = $file->store('dokumen-warga', 'public');
+                if ($request->hasFile('foto_ktp')) {
+                    $this->storeDocument(
+                        $request->file('foto_ktp'),
+                        'KTP',
+                        ['warga_id' => $kepala->id],
+                        $filePaths
+                    );
+                }
 
-                        if ($path === false) {
-                            throw new \RuntimeException(
-                                'Gagal menyimpan dokumen.'
-                            );
-                        }
-
-                        $filePaths[] = $path;
-
-                        $dokumenData = [
-                            'jenis_dokumen' => $jenis,
-                            'nama_file' => $file->getClientOriginalName(),
-                            'file_path' => $path,
-                        ];
-
-                        if ($jenis === 'KTP') {
-                            $dokumenData['warga_id'] = $kepala->id;
-                        } else {
-                            $dokumenData['keluarga_id'] = $keluarga->id;
-                        }
-
-                        Dokumen::create($dokumenData);
-                    }
+                if ($request->hasFile('foto_kk')) {
+                    $this->storeDocument(
+                        $request->file('foto_kk'),
+                        'KK',
+                        ['keluarga_id' => $keluarga->id],
+                        $filePaths
+                    );
                 }
             });
         } catch (\Throwable $e) {
@@ -287,6 +383,73 @@ class WargaController extends Controller
             ->with('success', 'Data keluarga berhasil ditambahkan.');
     }
 
+    private function isAtLeastSeventeen(?string $tanggalLahir): bool
+    {
+        return $tanggalLahir !== null && Carbon::parse($tanggalLahir)->age >= 17;
+    }
+
+    private function isOverSeventeen(?string $tanggalLahir): bool
+    {
+        return $tanggalLahir !== null && Carbon::parse($tanggalLahir)->age > 17;
+    }
+
+    private function storeDocument(
+        UploadedFile $file,
+        string $jenis,
+        array $pemilik,
+        array &$filePaths
+    ): void {
+        $path = $file->store('dokumen-warga', 'public');
+
+        if ($path === false) {
+            throw new \RuntimeException('Gagal menyimpan dokumen.');
+        }
+
+        $filePaths[] = $path;
+
+        Dokumen::create([
+            ...$pemilik,
+            'jenis_dokumen' => $jenis,
+            'nama_file' => $file->getClientOriginalName(),
+            'file_path' => $path,
+        ]);
+    }
+
+    private function replaceDocument(
+        UploadedFile $file,
+        string $jenis,
+        array $pemilik,
+        array &$filePaths
+    ): ?string {
+        $path = $file->store('dokumen-warga', 'public');
+
+        if ($path === false) {
+            throw new \RuntimeException('Gagal menyimpan dokumen.');
+        }
+
+        $filePaths[] = $path;
+        $dokumen = Dokumen::where($pemilik)
+            ->where('jenis_dokumen', $jenis)
+            ->first();
+        $pathLama = $dokumen?->file_path;
+        $dataDokumen = [
+            'jenis_dokumen' => $jenis,
+            'nama_file' => $file->getClientOriginalName(),
+            'file_path' => $path,
+        ];
+
+        if ($dokumen) {
+            $dokumen->update($dataDokumen);
+        } else {
+            Dokumen::create([
+                ...$pemilik,
+                ...$dataDokumen,
+            ]);
+        }
+
+        return $pathLama;
+    }
+
     // Menampilkan detail warga
     public function show(string $id)
     {
@@ -298,7 +461,11 @@ class WargaController extends Controller
     // Menampilkan form edit warga
     public function edit(string $id)
     {
-        $warga = Warga::with('keluarga.rumah.komplek')->findOrFail($id);
+        $warga = Warga::with([
+            'keluarga.rumah.komplek',
+            'keluarga.dokumen',
+            'dokumen',
+        ])->findOrFail($id);
 
         return view('admin.data-warga.edit-data-warga', compact('warga'));
     }
@@ -306,34 +473,168 @@ class WargaController extends Controller
     // Menyimpan perubahan data warga
     public function update(Request $request, string $id)
     {
-        $warga = Warga::findOrFail($id);
+        $warga = Warga::with('keluarga.rumah')->findOrFail($id);
+        $keluarga = $warga->keluarga;
 
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:100'],
+            'nama' => ['required', 'string', 'max:100', 'regex:/^(?=.*[\p{L}\p{M}])[\p{L}\p{M}\s\'.-]+$/u'],
             'nik' => [
                 'required',
                 'string',
-                'max:20',
+                'regex:/^[0-9]{16}$/',
                 Rule::unique('warga', 'nik')->ignore($warga->id),
             ],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
-            'tanggal_lahir' => ['nullable', 'date'],
+            'tanggal_lahir' => ['nullable', 'date', 'before:today'],
             'jenis_kelamin' => ['nullable', 'in:Laki-laki,Perempuan'],
             'agama' => ['nullable', 'string', 'max:30'],
-            'no_hp' => ['nullable', 'string', 'max:20'],
+            'no_hp' => ['required', 'string', 'max:20', 'regex:/^\+62[0-9]{8,13}$/'],
             'alamat' => ['nullable', 'string'],
             'status_nikah' => ['nullable', 'in:Belum Menikah,Menikah'],
             'hubungan_keluarga' => ['nullable', 'string', 'max:30'],
-            'asal_warga' => ['nullable', 'in:Asli Ciburuy,Pendatang'],
-            'asal_daerah' => ['nullable', 'string', 'max:100'],
+            'asal_warga' => ['required', 'in:Asli Ciburuy,Pendatang'],
+            'asal_daerah' => [
+                'exclude_unless:asal_warga,Pendatang',
+                'required_if:asal_warga,Pendatang',
+                'string',
+                'max:100',
+            ],
             'tahun_mulai_tinggal' => ['nullable', 'integer', 'digits:4'],
+            'no_kk' => [
+                'required',
+                'string',
+                'regex:/^[0-9]{16}$/',
+                Rule::unique('keluarga', 'no_kk')->ignore($keluarga->id),
+            ],
+            'komplek' => ['required', 'in:E1,E2,E3'],
+            'nomor_rumah' => ['required', 'string', 'max:20'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'foto_ktp' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+            'foto_kk' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
+        ], [
+            'nama.regex' => 'Nama hanya boleh berisi huruf dan tanda pemisah nama.',
+            'nik.regex' => 'NIK harus tepat 16 digit angka.',
+            'tanggal_lahir.before' => 'Tanggal lahir harus sebelum hari ini.',
+            'no_hp.required' => 'Nomor handphone wajib diisi.',
+            'no_hp.regex' => 'Nomor handphone harus diawali +62 dan diikuti angka.',
+            'asal_daerah.required_if' => 'Asal daerah wajib diisi untuk warga pendatang.',
+            'no_kk.required' => 'Nomor KK wajib diisi.',
+            'no_kk.regex' => 'Nomor KK harus tepat 16 digit angka.',
         ]);
 
-        $warga->update($data);
+        if ($data['asal_warga'] !== 'Pendatang') {
+            $data['asal_daerah'] = null;
+        }
+
+        if (
+            $request->hasFile('foto_ktp')
+            && $warga->hubungan_keluarga === 'Anak'
+            && ! $this->isAtLeastSeventeen($data['tanggal_lahir'] ?? null)
+        ) {
+            return back()
+                ->withErrors([
+                    'foto_ktp' => 'KTP anak hanya dapat diunggah mulai usia 17 tahun.',
+                ])
+                ->withInput();
+        }
+
+        if (
+            $request->hasFile('foto_ktp')
+            && $warga->hubungan_keluarga === 'Pasangan'
+            && ! $this->isOverSeventeen($data['tanggal_lahir'] ?? null)
+        ) {
+            return back()
+                ->withErrors([
+                    'foto_ktp' => 'KTP pasangan hanya dapat diunggah jika berusia lebih dari 17 tahun.',
+                ])
+                ->withInput();
+        }
+
+        $filePaths = [];
+        $oldFilePaths = [];
+
+        try {
+            DB::transaction(function () use (
+                $request,
+                $data,
+                $warga,
+                $keluarga,
+                &$filePaths,
+                &$oldFilePaths
+            ) {
+                $komplek = Komplek::firstOrCreate([
+                    'nama_komplek' => $data['komplek'],
+                ]);
+
+                $rumah = $keluarga->rumah;
+                $rumah->update([
+                    'komplek_id' => $komplek->id,
+                    'nomor_rumah' => $data['nomor_rumah'],
+                    'alamat' => $data['alamat'] ?? null,
+                    'latitude' => $data['latitude'] ?? null,
+                    'longitude' => $data['longitude'] ?? null,
+                ]);
+
+                $keluarga->update([
+                    'no_kk' => $data['no_kk'],
+                    'nama_kk' => ($data['hubungan_keluarga'] ?? null) === 'Kepala Keluarga'
+                        ? $data['nama']
+                        : $keluarga->nama_kk,
+                ]);
+
+                $warga->update([
+                    'nama' => $data['nama'],
+                    'nik' => $data['nik'],
+                    'tempat_lahir' => $data['tempat_lahir'] ?? null,
+                    'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
+                    'jenis_kelamin' => $data['jenis_kelamin'] ?? null,
+                    'agama' => $data['agama'] ?? null,
+                    'no_hp' => $data['no_hp'],
+                    'alamat' => $data['alamat'] ?? null,
+                    'status_nikah' => $data['status_nikah'] ?? null,
+                    'hubungan_keluarga' => $data['hubungan_keluarga'] ?? null,
+                    'asal_warga' => $data['asal_warga'],
+                    'asal_daerah' => $data['asal_daerah'] ?? null,
+                    'tahun_mulai_tinggal' => $data['tahun_mulai_tinggal'] ?? null,
+                ]);
+
+                if ($request->hasFile('foto_ktp')) {
+                    $oldFilePaths[] = $this->replaceDocument(
+                        $request->file('foto_ktp'),
+                        'KTP',
+                        ['warga_id' => $warga->id],
+                        $filePaths
+                    );
+                }
+
+                if ($request->hasFile('foto_kk')) {
+                    $oldFilePaths[] = $this->replaceDocument(
+                        $request->file('foto_kk'),
+                        'KK',
+                        ['keluarga_id' => $keluarga->id],
+                        $filePaths
+                    );
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach ($filePaths as $path) {
+                Storage::disk('public')->delete($path);
+            }
+
+            throw $e;
+        }
+
+        foreach (array_filter($oldFilePaths) as $path) {
+            $disk = Storage::disk('public');
+            if ($disk->exists($path) && ! $disk->delete($path)) {
+                throw new \RuntimeException('Gagal mengganti file dokumen lama.');
+            }
+        }
 
         return redirect()
             ->route('data-warga')
-            ->with('success', 'Data warga berhasil diperbarui.');
+            ->with('success', 'Data warga, keluarga, rumah, dan dokumen berhasil diperbarui.');
     }
 
     // Menghapus data warga

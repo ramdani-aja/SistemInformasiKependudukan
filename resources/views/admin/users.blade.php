@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Verifikasi Akun Warga - SIK RT 04/11')
+@section('title', 'Verifikasi Akun Warga - SIK RT 05/11')
 @section('page-heading', 'Verifikasi Akun Warga')
 
 @section('content')
@@ -8,7 +8,7 @@
     <div class="d-flex align-items-center justify-content-between mb-4">
         <div>
             <h1 class="h3 fw-bold text-dark mb-1">Verifikasi Akun Warga</h1>
-            <p class="text-secondary mb-0">Kelola dan verifikasi permintaan pendaftaran akun warga RT 04/11.</p>
+            <p class="text-secondary mb-0">Kelola dan verifikasi permintaan pendaftaran akun warga RT 05/11.</p>
         </div>
         <a href="{{ route('admin') }}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left me-1"></i>Kembali ke Admin
@@ -85,7 +85,7 @@
                 <div class="col-12 col-md-6">
                     <div class="input-group">
                         <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-secondary"></i></span>
-                        <input type="text" name="search" value="{{ $search ?? '' }}" class="form-control border-start-0" placeholder="Cari nama, email, atau NIK...">
+                        <input type="text" name="search" value="{{ $search ?? '' }}" class="form-control border-start-0" placeholder="Cari nama, email, NIK, atau No. KK...">
                     </div>
                 </div>
                 <div class="col-12 col-md-4">
@@ -116,7 +116,7 @@
                             <th class="py-3 px-4">No</th>
                             <th class="py-3">Nama Warga</th>
                             <th class="py-3">Email</th>
-                            <th class="py-3">NIK</th>
+                            <th class="py-3">NIK Kepala Keluarga</th>
                             <th class="py-3">Komplek</th>
                             <th class="py-3">Tanggal Daftar</th>
                             <th class="py-3">Status</th>
@@ -126,9 +126,11 @@
                     <tbody>
                         @forelse($users as $index => $user)
                             @php
+                                $rawNoKk = $user->keluarga?->no_kk ?? '';
+                                $maskedNoKk = $rawNoKk ? substr($rawNoKk, 0, 4) . '********' . substr($rawNoKk, -4) : '-';
                                 $rawNik = $user->warga?->nik ?? '';
                                 $maskedNik = $rawNik ? substr($rawNik, 0, 4) . '********' . substr($rawNik, -4) : '-';
-                                $komplek = $user->warga?->keluarga?->rumah?->komplek?->nama_komplek ?? '-';
+                                $komplek = $user->keluarga?->rumah?->komplek?->nama_komplek ?? '-';
                             @endphp
                             <tr>
                                 <td class="py-3 px-4 text-secondary">{{ $users->firstItem() + $index }}</td>
@@ -156,15 +158,13 @@
                                         </button>
 
                                         @if($user->role !== 'admin')
-                                            @if($user->status !== 'active')
+                                            @if($user->status === 'pending')
                                                 <form action="{{ route('admin.users.approve', $user->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Setujui akun warga {{ $user->name }}?')">
                                                     @csrf
                                                     <button type="submit" class="btn btn-success btn-sm" title="Setujui Akun">
                                                         <i class="bi bi-check-lg"></i> Setujui
                                                     </button>
                                                 </form>
-                                            @endif
-                                            @if($user->status !== 'rejected')
                                                 <form action="{{ route('admin.users.reject', $user->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Tolak akun warga {{ $user->name }}?')">
                                                     @csrf
                                                     <button type="submit" class="btn btn-danger btn-sm" title="Tolak Akun">
@@ -198,8 +198,12 @@
 
                                             <ul class="list-group list-group-flush small">
                                                 <li class="list-group-item d-flex justify-content-between px-0">
-                                                    <span class="text-secondary">NIK (Masked)</span>
+                                                    <span class="text-secondary">NIK Kepala Keluarga (Masked)</span>
                                                     <span class="fw-semibold font-monospace">{{ $maskedNik }}</span>
+                                                </li>
+                                                <li class="list-group-item d-flex justify-content-between px-0">
+                                                    <span class="text-secondary">No. KK (Masked)</span>
+                                                    <span class="fw-semibold font-monospace">{{ $maskedNoKk }}</span>
                                                 </li>
                                                 <li class="list-group-item d-flex justify-content-between px-0">
                                                     <span class="text-secondary">Komplek / Blok</span>
@@ -207,7 +211,7 @@
                                                 </li>
                                                 <li class="list-group-item d-flex justify-content-between px-0">
                                                     <span class="text-secondary">No. Rumah</span>
-                                                    <span class="fw-semibold">{{ $user->warga?->keluarga?->rumah?->nomor_rumah ?? '-' }}</span>
+                                                    <span class="fw-semibold">{{ $user->keluarga?->rumah?->nomor_rumah ?? '-' }}</span>
                                                 </li>
                                                 <li class="list-group-item d-flex justify-content-between px-0">
                                                     <span class="text-secondary">No. Handphone</span>

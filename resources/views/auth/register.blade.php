@@ -9,18 +9,18 @@
                         <i class="bi bi-person-plus-fill"></i>
                     </div>
                     <div>
-                        <div class="fw-bold text-dark">SIK RT 04/11</div>
+                        <div class="fw-bold text-dark">SIK RT 05/11</div>
                         <small class="text-secondary">Registrasi Akun Warga</small>
                     </div>
                 </div>
 
                 <div class="mb-4">
                     <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle mb-3 px-3 py-2">
-                        <i class="bi bi-person-badge me-1"></i>Pendaftaran Warga Baru
+                        <i class="bi bi-person-badge me-1"></i>Pendaftaran Akun Keluarga
                     </span>
                     <h1 class="h3 fw-bold text-dark mb-2">Daftar Akun Warga</h1>
                     <p class="text-secondary mb-0 small">
-                        Masukkan NIK yang telah terdaftar di data warga RT 04/11 beserta email dan password Anda.
+                        Satu keluarga hanya dapat memiliki satu akun. Masukkan NIK kepala keluarga yang terdaftar beserta email dan password.
                     </p>
                 </div>
 
@@ -28,8 +28,10 @@
                     @csrf
 
                     <div class="mb-3">
-                        <label for="nik" class="form-label fw-semibold small text-dark">Nomor Induk Kependudukan (NIK)</label>
-                        <input type="text" id="nik" name="nik" class="form-control" placeholder="Masukkan 16 digit NIK" value="{{ old('nik') }}" required maxlength="20">
+                        <label for="nik" class="form-label fw-semibold small text-dark">NIK Kepala Keluarga</label>
+                        <input type="text" id="nik" name="nik" class="form-control"
+                               placeholder="Masukkan 16 digit NIK" value="{{ old('nik') }}"
+                               required maxlength="16" inputmode="numeric" pattern="[0-9]{16}">
                         @error('nik')
                             <div class="text-danger small mt-1">{{ $message }}</div>
                         @enderror

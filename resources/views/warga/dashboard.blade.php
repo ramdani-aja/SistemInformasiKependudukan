@@ -33,6 +33,85 @@
         </div>
     </div>
 
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+        <div class="card-body p-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+                <div>
+                    <h4 class="fw-bold text-dark mb-1">Data Keluarga</h4>
+                    <p class="text-secondary small mb-0">Identitas anggota keluarga dan status dokumen yang sudah diinput.</p>
+                </div>
+                @if($keluarga)
+                    @php
+                        $dokumenKk = $keluarga->dokumen->firstWhere('jenis_dokumen', 'KK');
+                        $kkSudahDiinput = $dokumenKk && filled($dokumenKk->file_path);
+                    @endphp
+                    <div class="text-md-end">
+                        <small class="text-muted d-block">Nomor Kartu Keluarga</small>
+                        <span class="fw-bold font-monospace">{{ $keluarga->no_kk }}</span>
+                        <div class="mt-1">
+                            @if($kkSudahDiinput)
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Dokumen KK sudah diinput</span>
+                            @else
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Dokumen KK belum diinput</span>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+            </div>
+
+            @if($keluarga && $keluarga->warga->isNotEmpty())
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nama Anggota</th>
+                                <th>Hubungan</th>
+                                <th>NIK</th>
+                                <th>Tempat / Tanggal Lahir</th>
+                                <th>Jenis Kelamin</th>
+                                <th>Status KTP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($keluarga->warga as $anggota)
+                                @php
+                                    $dokumenKtp = $anggota->dokumen->firstWhere('jenis_dokumen', 'KTP');
+                                    $ktpSudahDiinput = $dokumenKtp && filled($dokumenKtp->file_path);
+                                @endphp
+                                <tr>
+                                    <td class="fw-semibold">{{ $anggota->nama }}</td>
+                                    <td>{{ $anggota->hubungan_keluarga ?? '-' }}</td>
+                                    <td class="font-monospace">{{ $anggota->nik }}</td>
+                                    <td>
+                                        {{ $anggota->tempat_lahir ?? '-' }}
+                                        /
+                                        {{ $anggota->tanggal_lahir?->format('d-m-Y') ?? '-' }}
+                                    </td>
+                                    <td>{{ $anggota->jenis_kelamin ?? '-' }}</td>
+                                    <td>
+                                        @if($ktpSudahDiinput)
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Sudah diinput</span>
+                                        @else
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Belum diinput</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @elseif($keluarga)
+                <div class="alert alert-warning mb-0">
+                    Data anggota keluarga belum tersedia. Hubungi Admin RT.
+                </div>
+            @else
+                <div class="alert alert-warning mb-0">
+                    Data keluarga belum terhubung dengan akun Anda. Hubungi Admin RT.
+                </div>
+            @endif
+        </div>
+    </div>
+
     <!-- MAIN GRID -->
     <div class="row g-4">
         <!-- LEFT COLUMN: PROFIL WARGA -->

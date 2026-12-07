@@ -9,14 +9,14 @@
                         <i class="bi bi-geo-alt-fill"></i>
                     </div>
                     <div>
-                        <div class="fw-bold text-dark" style="letter-spacing: -.02em;">SIK RT 04/11</div>
+                        <div class="fw-bold text-dark" style="letter-spacing: -.02em;">SIK RT 05/11</div>
                         <small class="text-secondary">Sistem Informasi Kependudukan</small>
                     </div>
                 </div>
 
                 <div class="mb-4">
                     <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle mb-3 px-3 py-2">
-                        <i class="bi bi-shield-check me-1"></i>RT 04 / RW 11
+                        <i class="bi bi-shield-check me-1"></i>RT 05 / RW 11
                     </span>
                     <h1 class="h3 fw-bold text-dark mb-2" style="letter-spacing: -.03em;">
                         Masuk ke Dashboard
@@ -33,8 +33,9 @@
                         <label for="email" class="form-label fw-semibold small text-dark">
                             Email
                         </label>
-                        <input type="email" id="email" name="email" class="form-control" placeholder="Masukkan email"
-                               value="{{ old('email') }}" autocomplete="email" required>
+                        <input type="email" id="email" name="email" class="form-control"
+                               placeholder="Masukkan email Anda"
+                               value="{{ old('email') }}" autocomplete="username" required>
                         @error('email')
                             <div class="text-danger small mt-1">{{ $message }}</div>
                         @enderror
