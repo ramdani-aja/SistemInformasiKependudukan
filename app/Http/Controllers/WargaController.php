@@ -640,8 +640,59 @@ class WargaController extends Controller
     // Menghapus data warga
     public function destroy(string $id)
     {
-        $warga = Warga::findOrFail($id);
-        $warga->delete();
+        $filePaths = DB::transaction(function () use ($id): array {
+            $warga = Warga::query()
+                ->lockForUpdate()
+                ->findOrFail($id);
+            $dokumenWarga = Dokumen::query()
+                ->where('warga_id', $warga->id)
+                ->lockForUpdate()
+                ->get();
+            $filePaths = [];
+
+            foreach ($dokumenWarga as $dokumen) {
+                $keluargaId = $dokumen->keluarga_id ?? (
+                    $dokumen->jenis_dokumen === 'KK'
+                        ? $warga->keluarga_id
+                        : null
+                );
+
+                if ($keluargaId !== null) {
+                    if (! $dokumen->update([
+                        'warga_id' => null,
+                        'keluarga_id' => $keluargaId,
+                    ])) {
+                        throw new \RuntimeException('Gagal mempertahankan dokumen keluarga.');
+                    }
+
+                    continue;
+                }
+
+                if ($dokumen->file_path) {
+                    $filePaths[] = $dokumen->file_path;
+                }
+            }
+
+            if (! $warga->delete()) {
+                throw new \RuntimeException('Gagal menghapus data warga.');
+            }
+
+            return array_values(array_unique($filePaths));
+        });
+
+        $disk = Storage::disk('public');
+
+        foreach ($filePaths as $path) {
+            if (Dokumen::where('file_path', $path)->exists()) {
+                continue;
+            }
+
+            if ($disk->exists($path) && ! $disk->delete($path)) {
+                throw new \RuntimeException(
+                    'Data warga berhasil dihapus, tetapi file dokumen gagal dihapus.'
+                );
+            }
+        }
 
         return redirect()
             ->route('data-warga')

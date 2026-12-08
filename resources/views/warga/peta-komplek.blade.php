@@ -167,28 +167,36 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
+    // @json mengubah data PHP dari controller menjadi data JavaScript.
     const rumahWarga = @json($lokasiRumah);
     const rumahTerpilihId = @json($rumahTerpilihId);
     const rumahAwal = rumahWarga.find(rumah => Number(rumah.id) === Number(rumahTerpilihId));
+
+    // Titik polygon ditulis dengan urutan [latitude, longitude].
     const batasKomplek = [
         [-6.731781, 106.807854],
         [-6.732536, 106.807453],
         [-6.733186, 106.808553],
         [-6.732398, 106.808988]
     ];
+
+    // Buat batas peta dari polygon dan batasi area yang dapat digeser pengguna.
     const boundsKomplek = L.latLngBounds(batasKomplek);
     const map = L.map('mapKomplek', {
         maxBounds: boundsKomplek.pad(0.5),
         maxBoundsViscosity: 0.8
     });
 
+    // Atur posisi dan zoom awal agar seluruh polygon terlihat.
     map.fitBounds(boundsKomplek, { padding: [20, 20], maxZoom: 18 });
 
+    // Tambahkan layer citra satelit sebagai latar peta.
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
         maxZoom: 19
     }).addTo(map);
 
+    // Gambar batas komplek di atas layer peta.
     L.polygon(batasKomplek, {
         color: '#0d6efd',
         weight: 3,
@@ -201,6 +209,7 @@
     const statusPencarian = document.getElementById('statusPencarianPeta');
 
     function tampilkanWarga() {
+        // Hapus marker sebelumnya sebelum menampilkan hasil filter terbaru.
         markerLayer.clearLayers();
 
         const namaCari = document.getElementById('searchWarga')
@@ -209,6 +218,7 @@
         const komplekDipilih = document.getElementById('filterKomplek')
             .value;
 
+        // Pilih rumah yang nama penghuninya dan kompleknya cocok dengan input.
         const hasilCari = rumahWarga.filter(rumah => {
             const cocokNama = namaCari === ''
                 || rumah.warga.some(nama => nama.toLowerCase().includes(namaCari));
@@ -217,6 +227,8 @@
 
             return cocokNama && cocokKomplek;
         });
+
+        // Hanya gunakan rumah yang memiliki latitude dan longitude berupa angka valid.
         const rumahBerkoordinat = hasilCari.filter(rumah =>
             rumah.latitude !== null && rumah.longitude !== null
             && Number.isFinite(Number(rumah.latitude))
@@ -225,6 +237,7 @@
         const markerHasil = [];
 
         rumahBerkoordinat.forEach(rumah => {
+                // Warna marker dibedakan berdasarkan kode komplek.
                 const marker = L.circleMarker([Number(rumah.latitude), Number(rumah.longitude)], {
                     radius: 9,
                     color: rumah.komplek === 'E1' ? 'blue' : (rumah.komplek === 'E2' ? 'green' : 'orange'),
@@ -232,6 +245,7 @@
                     fillOpacity: 0.9,
                     weight: 2
                 })
+                // Susun popup dengan elemen teks agar nama penghuni tidak diperlakukan sebagai HTML.
                 .bindPopup((() => {
                     const popup = document.createElement('div');
                     const nama = document.createElement('strong');
@@ -245,6 +259,7 @@
                 })()).addTo(markerLayer);
                 markerHasil.push(marker);
 
+                // Jika halaman dibuka dengan ?warga=id, buka popup rumah warga tersebut.
                 if (Number(rumah.id) === Number(rumahTerpilihId)) {
                     marker.openPopup();
                 }
@@ -252,9 +267,11 @@
 
         if (namaCari !== '' || komplekDipilih !== 'Semua') {
             if (markerHasil.length === 1) {
+                // Satu hasil: arahkan peta langsung ke marker tersebut.
                 map.flyTo(markerHasil[0].getLatLng(), 18, { duration: 0.8 });
                 markerHasil[0].openPopup();
             } else if (markerHasil.length > 1) {
+                // Banyak hasil: sesuaikan tampilan agar semua marker terlihat.
                 map.flyToBounds(L.featureGroup(markerHasil).getBounds().pad(0.2), {
                     duration: 0.8,
                     maxZoom: 17
@@ -277,6 +294,7 @@
         }
     }
 
+    // Perbarui marker saat teks pencarian atau pilihan komplek berubah.
     document.getElementById('searchWarga')
         .addEventListener('input', tampilkanWarga);
 
@@ -285,6 +303,7 @@
 
     tampilkanWarga();
 
+    // Hitung ulang ukuran peta setelah layout halaman selesai ditampilkan.
     setTimeout(() => map.invalidateSize(), 300);
 </script>
 

@@ -112,6 +112,89 @@
         </div>
     </div>
 
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-6">
+            <section class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
+                        <div>
+                            <h4 class="fw-bold text-dark mb-1">Pengumuman Terbaru</h4>
+                            <p class="text-secondary small mb-0">Informasi terbaru dari pengurus RT.</p>
+                        </div>
+                        <a href="{{ route('warga.pengumuman.index') }}" class="btn btn-outline-primary btn-sm">
+                            Semua Pengumuman
+                        </a>
+                    </div>
+
+                    @forelse($pengumuman as $item)
+                        <article class="border-top py-3">
+                            <div class="d-flex flex-column flex-sm-row justify-content-between gap-1 mb-2">
+                                <h5 class="h6 fw-bold mb-0">
+                                    <a href="{{ route('warga.pengumuman.show', $item) }}"
+                                        class="text-dark text-decoration-none">
+                                        {{ $item->judul }}
+                                    </a>
+                                </h5>
+                                <small class="text-secondary text-nowrap">
+                                    {{ $item->published_at?->format('d M Y') ?? 'Tanggal belum tersedia' }}
+                                </small>
+                            </div>
+                            <p class="text-secondary small mb-0">
+                                {{ \Illuminate\Support\Str::limit(strip_tags($item->isi), 180) }}
+                            </p>
+                        </article>
+                    @empty
+                        <div class="alert alert-light border text-secondary mb-0">
+                            Belum ada pengumuman yang dipublikasikan.
+                        </div>
+                    @endforelse
+                </div>
+            </section>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <section class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
+                        <div>
+                            <h4 class="fw-bold text-dark mb-1">Kegiatan Terbaru</h4>
+                            <p class="text-secondary small mb-0">Agenda lingkungan yang akan datang dan terbaru.</p>
+                        </div>
+                        <a href="{{ route('warga.kegiatan.index') }}" class="btn btn-outline-primary btn-sm">
+                            Semua Kegiatan
+                        </a>
+                    </div>
+
+                    @forelse($kegiatan as $item)
+                        <article class="border-top py-3">
+                            <div class="d-flex flex-column flex-sm-row justify-content-between gap-1 mb-2">
+                                <h5 class="h6 fw-bold mb-0">
+                                    <a href="{{ route('warga.kegiatan.show', $item) }}"
+                                        class="text-dark text-decoration-none">
+                                        {{ $item->nama }}
+                                    </a>
+                                </h5>
+                                <small class="text-secondary text-nowrap">
+                                    {{ $item->tanggal->format('d M Y') }}
+                                </small>
+                            </div>
+                            <p class="small text-primary mb-2">
+                                <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ $item->lokasi }}
+                            </p>
+                            <p class="text-secondary small mb-0">
+                                {{ \Illuminate\Support\Str::limit(strip_tags($item->deskripsi), 160) }}
+                            </p>
+                        </article>
+                    @empty
+                        <div class="alert alert-light border text-secondary mb-0">
+                            Belum ada kegiatan yang dipublikasikan.
+                        </div>
+                    @endforelse
+                </div>
+            </section>
+        </div>
+    </div>
+
     <!-- MAIN GRID -->
     <div class="row g-4">
         <!-- LEFT COLUMN: PROFIL WARGA -->
