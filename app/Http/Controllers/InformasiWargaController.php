@@ -20,7 +20,9 @@ class InformasiWargaController extends Controller
 
     public function detailPengumuman(Pengumuman $pengumuman): View
     {
-        abort_unless($pengumuman->status === 'published', 404);
+        if ($pengumuman->status !== 'published') {
+            abort(404);
+        }
 
         return view('warga.pengumuman.show', compact('pengumuman'));
     }
@@ -37,7 +39,9 @@ class InformasiWargaController extends Controller
 
     public function detailKegiatan(Kegiatan $kegiatan): View
     {
-        abort_unless($kegiatan->status === 'published', 404);
+        if ($kegiatan->status !== 'published') {
+            abort(404);
+        }
 
         $today = now(config('app.timezone'))->toDateString();
 

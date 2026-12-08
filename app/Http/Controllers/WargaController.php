@@ -31,7 +31,7 @@ class WargaController extends Controller
 
             $query->whereHas('keluarga.rumah.komplek', function ($q) use ($kode) {
                 $q->where('nama_komplek', $kode);
-            });
+            })();
         }
 
         if ($request->filled('cari')) {
@@ -240,10 +240,12 @@ class WargaController extends Controller
 
         $filePaths = [];
 
+        DB::beginTransaction();
+
         try {
-            DB::transaction(function () use (
+            $saved = (function () use (
                 $request, $data, $anak, &$filePaths
-            ) {
+            ): bool {
                 // 2. Cari komplek.
                 $komplek = Komplek::firstOrCreate([
                     'nama_komplek' => $data['komplek'],
@@ -316,12 +318,14 @@ class WargaController extends Controller
                 }
 
                 if ($pasangan && $request->hasFile('foto_ktp_pasangan')) {
-                    $this->storeDocument(
+                    if (! $this->storeDocument(
                         $request->file('foto_ktp_pasangan'),
                         'KTP',
                         ['warga_id' => $pasangan->id],
                         $filePaths
-                    );
+                    )) {
+                        return false;
+                    }
                 }
 
                 // 7. Simpan semua anak dengan keluarga_id yang sama.
@@ -341,38 +345,63 @@ class WargaController extends Controller
                     ]);
 
                     if ($item['foto_ktp']) {
-                        $this->storeDocument(
+                        if (! $this->storeDocument(
                             $item['foto_ktp'],
                             'KTP',
                             ['warga_id' => $anggota->id],
                             $filePaths
-                        );
+                        )) {
+                            return false;
+                        }
                     }
                 }
 
                 // 8. Simpan dokumen yang tersedia.
                 if ($request->hasFile('foto_ktp')) {
-                    $this->storeDocument(
+                    if (! $this->storeDocument(
                         $request->file('foto_ktp'),
                         'KTP',
                         ['warga_id' => $kepala->id],
                         $filePaths
-                    );
+                    )) {
+                        return false;
+                    }
                 }
 
                 if ($request->hasFile('foto_kk')) {
-                    $this->storeDocument(
+                    if (! $this->storeDocument(
                         $request->file('foto_kk'),
                         'KK',
                         ['keluarga_id' => $keluarga->id],
                         $filePaths
-                    );
+                    )) {
+                        return false;
+                    }
                 }
-            });
+
+                return true;
+            })();
+
+            if (! $saved) {
+                return $this->rollbackAndReturnError(
+                    $filePaths,
+                    'Gagal menyimpan dokumen warga.'
+                );
+            }
+
+            DB::commit();
         } catch (\Throwable $e) {
-            // Hapus file jika penyimpanan database gagal.
-            foreach ($filePaths as $path) {
-                Storage::disk('public')->delete($path);
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if (! $this->deleteStoredFiles($filePaths)) {
+                report($e);
+
+                return back()->with(
+                    'error',
+                    'Penyimpanan data gagal dan file dokumen sementara gagal dibersihkan.'
+                );
             }
 
             throw $e;
@@ -398,11 +427,11 @@ class WargaController extends Controller
         string $jenis,
         array $pemilik,
         array &$filePaths
-    ): void {
+    ): bool {
         $path = $file->store('dokumen-warga', 'public');
 
         if ($path === false) {
-            throw new \RuntimeException('Gagal menyimpan dokumen.');
+            return false;
         }
 
         $filePaths[] = $path;
@@ -413,6 +442,8 @@ class WargaController extends Controller
             'nama_file' => $file->getClientOriginalName(),
             'file_path' => $path,
         ]);
+
+        return true;
     }
 
     private function replaceDocument(
@@ -420,11 +451,11 @@ class WargaController extends Controller
         string $jenis,
         array $pemilik,
         array &$filePaths
-    ): ?string {
+    ): string|false|null {
         $path = $file->store('dokumen-warga', 'public');
 
         if ($path === false) {
-            throw new \RuntimeException('Gagal menyimpan dokumen.');
+            return false;
         }
 
         $filePaths[] = $path;
@@ -448,6 +479,30 @@ class WargaController extends Controller
         }
 
         return $pathLama;
+    }
+
+    private function rollbackAndReturnError(array $filePaths, string $message): RedirectResponse
+    {
+        DB::rollBack();
+
+        if (! $this->deleteStoredFiles($filePaths)) {
+            $message .= ' File dokumen sementara gagal dibersihkan.';
+        }
+
+        return back()->withInput()->with('error', $message);
+    }
+
+    private function deleteStoredFiles(array $filePaths): bool
+    {
+        $disk = Storage::disk('public');
+
+        foreach (array_unique($filePaths) as $path) {
+            if ($disk->exists($path) && ! $disk->delete($path)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // Menampilkan detail warga
@@ -554,15 +609,17 @@ class WargaController extends Controller
         $filePaths = [];
         $oldFilePaths = [];
 
+        DB::beginTransaction();
+
         try {
-            DB::transaction(function () use (
+            $updated = (function () use (
                 $request,
                 $data,
                 $warga,
                 $keluarga,
                 &$filePaths,
                 &$oldFilePaths
-            ) {
+            ): bool {
                 $komplek = Komplek::firstOrCreate([
                     'nama_komplek' => $data['komplek'],
                 ]);
@@ -600,26 +657,58 @@ class WargaController extends Controller
                 ]);
 
                 if ($request->hasFile('foto_ktp')) {
-                    $oldFilePaths[] = $this->replaceDocument(
+                    $oldFilePath = $this->replaceDocument(
                         $request->file('foto_ktp'),
                         'KTP',
                         ['warga_id' => $warga->id],
                         $filePaths
                     );
+
+                    if ($oldFilePath === false) {
+                        return false;
+                    }
+
+                    $oldFilePaths[] = $oldFilePath;
                 }
 
                 if ($request->hasFile('foto_kk')) {
-                    $oldFilePaths[] = $this->replaceDocument(
+                    $oldFilePath = $this->replaceDocument(
                         $request->file('foto_kk'),
                         'KK',
                         ['keluarga_id' => $keluarga->id],
                         $filePaths
                     );
+
+                    if ($oldFilePath === false) {
+                        return false;
+                    }
+
+                    $oldFilePaths[] = $oldFilePath;
                 }
-            });
+
+                return true;
+            })();
+
+            if (! $updated) {
+                return $this->rollbackAndReturnError(
+                    $filePaths,
+                    'Gagal menyimpan dokumen warga.'
+                );
+            }
+
+            DB::commit();
         } catch (\Throwable $e) {
-            foreach ($filePaths as $path) {
-                Storage::disk('public')->delete($path);
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if (! $this->deleteStoredFiles($filePaths)) {
+                report($e);
+
+                return back()->with(
+                    'error',
+                    'Perubahan data gagal dan file dokumen sementara gagal dibersihkan.'
+                );
             }
 
             throw $e;
@@ -628,7 +717,7 @@ class WargaController extends Controller
         foreach (array_filter($oldFilePaths) as $path) {
             $disk = Storage::disk('public');
             if ($disk->exists($path) && ! $disk->delete($path)) {
-                throw new \RuntimeException('Gagal mengganti file dokumen lama.');
+                return back()->with('error', 'Data diperbarui, tetapi file dokumen lama gagal dihapus.');
             }
         }
 
@@ -640,45 +729,63 @@ class WargaController extends Controller
     // Menghapus data warga
     public function destroy(string $id)
     {
-        $filePaths = DB::transaction(function () use ($id): array {
-            $warga = Warga::query()
-                ->lockForUpdate()
-                ->findOrFail($id);
-            $dokumenWarga = Dokumen::query()
-                ->where('warga_id', $warga->id)
-                ->lockForUpdate()
-                ->get();
-            $filePaths = [];
+        DB::beginTransaction();
 
-            foreach ($dokumenWarga as $dokumen) {
-                $keluargaId = $dokumen->keluarga_id ?? (
-                    $dokumen->jenis_dokumen === 'KK'
-                        ? $warga->keluarga_id
-                        : null
-                );
+        try {
+            $filePaths = (function () use ($id): array|false {
+                $warga = Warga::query()
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+                $dokumenWarga = Dokumen::query()
+                    ->where('warga_id', $warga->id)
+                    ->lockForUpdate()
+                    ->get();
+                $filePaths = [];
 
-                if ($keluargaId !== null) {
-                    if (! $dokumen->update([
-                        'warga_id' => null,
-                        'keluarga_id' => $keluargaId,
-                    ])) {
-                        throw new \RuntimeException('Gagal mempertahankan dokumen keluarga.');
+                foreach ($dokumenWarga as $dokumen) {
+                    $keluargaId = $dokumen->keluarga_id ?? (
+                        $dokumen->jenis_dokumen === 'KK'
+                            ? $warga->keluarga_id
+                            : null
+                    );
+
+                    if ($keluargaId !== null) {
+                        if (! $dokumen->update([
+                            'warga_id' => null,
+                            'keluarga_id' => $keluargaId,
+                        ])) {
+                            return false;
+                        }
+
+                        continue;
                     }
 
-                    continue;
+                    if ($dokumen->file_path) {
+                        $filePaths[] = $dokumen->file_path;
+                    }
                 }
 
-                if ($dokumen->file_path) {
-                    $filePaths[] = $dokumen->file_path;
+                if (! $warga->delete()) {
+                    return false;
                 }
+
+                return array_values(array_unique($filePaths));
+            })();
+
+            if ($filePaths === false) {
+                DB::rollBack();
+
+                return back()->with('error', 'Gagal menghapus data warga atau mempertahankan dokumen keluarga.');
             }
 
-            if (! $warga->delete()) {
-                throw new \RuntimeException('Gagal menghapus data warga.');
+            DB::commit();
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
             }
 
-            return array_values(array_unique($filePaths));
-        });
+            throw $e;
+        }
 
         $disk = Storage::disk('public');
 
@@ -688,7 +795,8 @@ class WargaController extends Controller
             }
 
             if ($disk->exists($path) && ! $disk->delete($path)) {
-                throw new \RuntimeException(
+                return back()->with(
+                    'error',
                     'Data warga berhasil dihapus, tetapi file dokumen gagal dihapus.'
                 );
             }
