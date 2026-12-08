@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Dokumen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class DokumenController extends Controller
 {
@@ -30,11 +31,11 @@ class DokumenController extends Controller
         $path = $dokumen->file_path;
 
         if ($path && $disk->exists($path) && ! $disk->delete($path)) {
-            return back()->with('error', 'Gagal menghapus file dokumen.');
+            throw new RuntimeException('Gagal menghapus file dokumen.');
         }
 
         if (! $dokumen->delete()) {
-            return back()->with('error', 'Gagal menghapus data dokumen.');
+            throw new RuntimeException('Gagal menghapus data dokumen.');
         }
 
         return back()->with('success', 'Dokumen berhasil dihapus.');

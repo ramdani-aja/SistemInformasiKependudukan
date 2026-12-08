@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use RuntimeException;
 use Throwable;
 
 class KegiatanController extends Controller
@@ -61,9 +62,7 @@ class KegiatanController extends Controller
 
         // Laravel mengembalikan false jika penyimpanan file gagal.
         if ($photoPath === false) {
-            return back()
-                ->withInput()
-                ->with('error', 'Gagal menyimpan foto kegiatan.');
+            throw new RuntimeException('Gagal menyimpan foto kegiatan.');
         }
 
         // try/catch menjaga foto juga dibersihkan jika penyimpanan data gagal.
@@ -78,11 +77,11 @@ class KegiatanController extends Controller
         } catch (Throwable $exception) {
             // Hapus foto sementara bila penyimpanan data ke database gagal.
             if (! Storage::disk('public')->delete($photoPath)) {
-                report($exception);
-
-                return back()
-                    ->withInput()
-                    ->with('error', 'Kegiatan gagal disimpan dan foto sementara gagal dibersihkan.');
+                throw new RuntimeException(
+                    'Kegiatan gagal disimpan dan foto sementara gagal dibersihkan.',
+                    0,
+                    $exception
+                );
             }
 
             // Lempar kembali error asli agar Laravel menanganinya.
@@ -113,9 +112,7 @@ class KegiatanController extends Controller
             $newPhotoPath = $request->file('foto')->store('kegiatan', 'public');
 
             if ($newPhotoPath === false) {
-                return back()
-                    ->withInput()
-                    ->with('error', 'Gagal menyimpan foto kegiatan.');
+                throw new RuntimeException('Gagal menyimpan foto kegiatan.');
             }
         }
 
@@ -131,11 +128,11 @@ class KegiatanController extends Controller
                 $newPhotoPath !== null
                 && ! Storage::disk('public')->delete($newPhotoPath)
             ) {
-                report($exception);
-
-                return back()
-                    ->withInput()
-                    ->with('error', 'Perubahan kegiatan gagal dan foto sementara gagal dibersihkan.');
+                throw new RuntimeException(
+                    'Perubahan kegiatan gagal dan foto sementara gagal dibersihkan.',
+                    0,
+                    $exception
+                );
             }
 
             throw $exception;
@@ -147,7 +144,7 @@ class KegiatanController extends Controller
             && Storage::disk('public')->exists($oldPhotoPath)
             && ! Storage::disk('public')->delete($oldPhotoPath)
         ) {
-            return back()->with('error', 'Kegiatan diperbarui, tetapi foto lama gagal dihapus.');
+            throw new RuntimeException('Kegiatan diperbarui, tetapi foto lama gagal dihapus.');
         }
 
         return redirect()
@@ -162,7 +159,7 @@ class KegiatanController extends Controller
 
         // delete() mengembalikan true jika data berhasil dihapus dari database.
         if (! $kegiatan->delete()) {
-            return back()->with('error', 'Gagal menghapus data kegiatan.');
+            throw new RuntimeException('Gagal menghapus data kegiatan.');
         }
 
         // Cek dan hapus foto jika file-nya masih ada di penyimpanan.
@@ -171,7 +168,7 @@ class KegiatanController extends Controller
             && Storage::disk('public')->exists($photoPath)
             && ! Storage::disk('public')->delete($photoPath)
         ) {
-            return back()->with('error', 'Kegiatan dihapus, tetapi foto gagal dihapus.');
+            throw new RuntimeException('Kegiatan dihapus, tetapi foto gagal dihapus.');
         }
 
         // back() mengembalikan pengguna ke halaman sebelumnya.
