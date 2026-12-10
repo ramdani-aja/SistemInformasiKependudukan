@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dokumen;
+use App\Models\Keluarga;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -23,6 +24,23 @@ class DokumenController extends Controller
         }
 
         return $disk->download($path, $dokumen->nama_file ?? basename($path));
+    }
+
+    public function downloadFamilyCard(Keluarga $keluarga)
+    {
+        $path = $keluarga->dokumen_kk;
+
+        if (! $path) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($path)) {
+            abort(404);
+        }
+
+        return $disk->download($path, basename($path));
     }
 
     public function destroy(Dokumen $dokumen): RedirectResponse

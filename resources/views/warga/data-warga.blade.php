@@ -53,8 +53,8 @@
                     <tr>
                         <th class="ps-4">No.</th>
                         <th>Nama Warga</th>
+                        <th>Jenis Kelamin</th>
                         <th>Komplek</th>
-                        <th>Rumah</th>
                         <th class="text-center pe-4">Detail</th>
                     </tr>
                 </thead>
@@ -63,8 +63,8 @@
                         <tr>
                             <td class="ps-4 text-secondary">{{ $warga->firstItem() + $index }}</td>
                             <td class="fw-semibold">{{ $item->nama }}</td>
-                            <td>{{ $item->keluarga?->rumah?->komplek?->nama_komplek ?? '-' }}</td>
-                            <td>{{ $item->keluarga?->rumah?->nomor_rumah ?? '-' }}</td>
+                            <td>{{ $item->jenis_kelamin ?? 'Belum ada data' }}</td>
+                            <td>{{ $item->keluarga?->rumah?->komplek?->nama_komplek ?? 'Belum ada data' }}</td>
                             <td class="text-center pe-4">
                                 <button type="button" class="btn btn-outline-primary btn-sm"
                                     data-bs-toggle="modal" data-bs-target="#detailWarga{{ $item->id }}">
@@ -105,10 +105,10 @@
                         <dl class="row mb-0">
                             <dt class="col-sm-5">Nama</dt>
                             <dd class="col-sm-7">{{ $item->nama }}</dd>
+                            <dt class="col-sm-5">Jenis Kelamin</dt>
+                            <dd class="col-sm-7">{{ $item->jenis_kelamin ?? 'Belum ada data' }}</dd>
                             <dt class="col-sm-5">Komplek</dt>
-                            <dd class="col-sm-7">{{ $item->keluarga?->rumah?->komplek?->nama_komplek ?? '-' }}</dd>
-                            <dt class="col-sm-5">Nomor Rumah</dt>
-                            <dd class="col-sm-7">{{ $item->keluarga?->rumah?->nomor_rumah ?? '-' }}</dd>
+                            <dd class="col-sm-7">{{ $item->keluarga?->rumah?->komplek?->nama_komplek ?? 'Belum ada data' }}</dd>
                         </dl>
                     </div>
                     <div class="modal-footer">

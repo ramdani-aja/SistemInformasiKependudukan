@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -136,7 +135,7 @@ class UserController extends Controller
             User::create([
                 'name' => $kepalaKeluarga->nama,
                 'email' => $data['email'],
-                'password' => $data['password'],
+                'password' => Hash::make($data['password']),
                 'role' => 'warga',
                 'status' => 'pending',
                 'warga_id' => $kepalaKeluarga->id,
@@ -167,7 +166,7 @@ class UserController extends Controller
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($user->id),
+                'unique:users,email,'.$user->id,
             ],
         ]);
 

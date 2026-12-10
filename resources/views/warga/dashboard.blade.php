@@ -66,7 +66,6 @@
                             <tr>
                                 <th>Nama Anggota</th>
                                 <th>Hubungan</th>
-                                <th>NIK</th>
                                 <th>Tempat / Tanggal Lahir</th>
                                 <th>Jenis Kelamin</th>
                                 <th>Status KTP</th>
@@ -81,7 +80,6 @@
                                 <tr>
                                     <td class="fw-semibold">{{ $anggota->nama }}</td>
                                     <td>{{ $anggota->hubungan_keluarga ?? '-' }}</td>
-                                    <td class="font-monospace">{{ $anggota->nik }}</td>
                                     <td>
                                         {{ $anggota->tempat_lahir ?? '-' }}
                                         /
@@ -246,6 +244,9 @@
                                 <small class="text-muted d-block mb-1">Nomor Telepon / HP</small>
                                 <span class="fw-semibold text-dark">{{ $warga->no_hp ?? '-' }}</span>
                             </div>
+                            <a href="{{ route('warga.profil') }}" class="btn btn-outline-primary">
+                                <i class="bi bi-person-vcard me-1"></i>Lihat Profil Lengkap
+                            </a>
                         </div>
                     @else
                         <div class="alert alert-warning text-center small mb-0">

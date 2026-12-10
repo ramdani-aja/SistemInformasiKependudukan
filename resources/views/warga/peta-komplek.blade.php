@@ -26,7 +26,7 @@
                     </div>
                     <div>
                         <div class="text-secondary small">Total Warga</div>
-                        <h4 class="fw-bold mb-0">{{ $lokasiRumah->sum(fn ($rumah) => $rumah['warga']->count()) }}</h4>
+                        <h4 class="fw-bold mb-0">{{ $totalWarga }}</h4>
                     </div>
                 </div>
             </div>
@@ -40,7 +40,7 @@
                     </div>
                     <div>
                         <div class="text-secondary small">Total Rumah</div>
-                        <h4 class="fw-bold mb-0">{{ $lokasiRumah->count() }}</h4>
+                        <h4 class="fw-bold mb-0">{{ count($lokasiRumah) }}</h4>
                     </div>
                 </div>
             </div>
@@ -54,7 +54,7 @@
                     </div>
                     <div>
                         <div class="text-secondary small">Jumlah Komplek</div>
-                        <h4 class="fw-bold mb-0">{{ $lokasiRumah->pluck('komplek')->filter()->unique()->count() }}</h4>
+                        <h4 class="fw-bold mb-0">{{ $jumlahKomplek }}</h4>
                     </div>
                 </div>
             </div>
@@ -90,7 +90,7 @@
                     </label>
                     <input type="text" id="searchWarga" class="form-control"
                         placeholder="Masukkan nama warga..."
-                        value="{{ $wargaTerpilih?->nama }}">
+                        value="{{ $namaWargaTerpilih }}">
                 </div>
 
                 <div class="col-12 col-lg-6">
@@ -98,10 +98,10 @@
                         Pilih Komplek
                     </label>
                     <select id="filterKomplek" class="form-select">
-                        <option value="Semua" @selected(!$wargaTerpilih)>Semua Komplek</option>
-                        <option value="E1" @selected($wargaTerpilih?->keluarga?->rumah?->komplek?->nama_komplek === 'E1')>Komplek E1</option>
-                        <option value="E2" @selected($wargaTerpilih?->keluarga?->rumah?->komplek?->nama_komplek === 'E2')>Komplek E2</option>
-                        <option value="E3" @selected($wargaTerpilih?->keluarga?->rumah?->komplek?->nama_komplek === 'E3')>Komplek E3</option>
+                        <option value="Semua" @if($filterKomplekTerpilih === 'Semua') selected @endif>Semua Komplek</option>
+                        <option value="E1" @if($filterKomplekTerpilih === 'E1') selected @endif>Komplek E1</option>
+                        <option value="E2" @if($filterKomplekTerpilih === 'E2') selected @endif>Komplek E2</option>
+                        <option value="E3" @if($filterKomplekTerpilih === 'E3') selected @endif>Komplek E3</option>
                     </select>
                 </div>
 
@@ -128,29 +128,18 @@
                 </span>
             </div>
 
-            @if ($wargaTerpilih && !$wargaTerpilih->keluarga?->rumah?->latitude)
+            @if ($wargaTerpilih && (!$rumahTerpilih || !$rumahTerpilih->latitude))
                 <div class="alert alert-warning small mt-3 mb-0">
-                    Koordinat rumah {{ $wargaTerpilih->keluarga?->rumah?->nomor_rumah ?? '' }} belum tersedia.
+                    Koordinat rumah {{ $rumahTerpilih ? $rumahTerpilih->nomor_rumah : '' }} belum tersedia.
                     Peta hanya dapat menampilkan lokasi rumah setelah koordinat rumah disimpan.
-                    @if ($isAdmin)
-                        @php
-                            $alamatPeta = collect([
-                                $wargaTerpilih->alamat,
-                                $wargaTerpilih->keluarga?->rumah?->alamat,
-                                $wargaTerpilih->keluarga?->rumah?->komplek?->nama_komplek,
-                                $wargaTerpilih->keluarga?->rumah?->nomor_rumah,
-                                'RT 04 RW 11',
-                            ])->filter()->implode(', ');
-                        @endphp
-                        @if ($alamatPeta !== '')
-                            <a class="alert-link ms-1" target="_blank" rel="noopener"
-                                href="https://www.google.com/maps/search/?api=1&query={{ urlencode($alamatPeta) }}">
-                                Cari alamat ini di Google Maps
-                            </a>
-                        @endif
+                    @if ($isAdmin && $alamatPeta !== '')
+                        <a class="alert-link ms-1" target="_blank" rel="noopener"
+                            href="https://www.google.com/maps/search/?api=1&query={{ urlencode($alamatPeta) }}">
+                            Cari alamat ini di Google Maps
+                        </a>
                     @endif
                 </div>
-            @elseif ($lokasiRumah->filter(fn ($rumah) => $rumah['latitude'] !== null && $rumah['longitude'] !== null)->isEmpty())
+            @elseif (!$adaRumahBerkoordinat)
                 <div class="alert alert-info small mt-3 mb-0">
                     Koordinat rumah belum dimasukkan. Peta belum dapat menampilkan marker lokasi rumah yang akurat.
                 </div>
@@ -167,49 +156,125 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-    // @json mengubah data PHP dari controller menjadi data JavaScript.
     const rumahWarga = @json($lokasiRumah);
     const rumahTerpilihId = @json($rumahTerpilihId);
-    const rumahAwal = rumahWarga.find(rumah => Number(rumah.id) === Number(rumahTerpilihId));
+    const konfigurasiPeta = @json($konfigurasiPeta);
 
-    // Titik polygon ditulis dengan urutan [latitude, longitude].
-    const batasKomplek = [
-        [-6.731781, 106.807854],
-        [-6.732536, 106.807453],
-        [-6.733186, 106.808553],
-        [-6.732398, 106.808988]
-    ];
+    // const batasKomplek = [
+    //     [-6.731781, 106.807854],
+    //     [-6.732536, 106.807453],
+    //     [-6.733186, 106.808553],
+    //     [-6.732398, 106.808988]
+    // ];
 
-    // Buat batas peta dari polygon dan batasi area yang dapat digeser pengguna.
-    const boundsKomplek = L.latLngBounds(batasKomplek);
-    const map = L.map('mapKomplek', {
-        maxBounds: boundsKomplek.pad(0.5),
-        maxBoundsViscosity: 0.8
+    // Menyimpan konfigurasi peta berdasarkan nama komplek.
+    const petaKomplek = {};
+
+    konfigurasiPeta.forEach(peta => {
+        if (!peta.nama_komplek) return;
+
+        const batasArea = Array.isArray(peta.batas_area)
+            ? peta.batas_area.map(titik => [
+                Number(titik[0]),
+                Number(titik[1])
+            ])
+            : [];
+
+        petaKomplek[peta.nama_komplek] = {
+            center: [
+                Number(peta.center_latitude),
+                Number(peta.center_longitude)
+            ],
+            zoom: Number(peta.zoom_level),
+            batas: batasArea
+        };
     });
 
-    // Atur posisi dan zoom awal agar seluruh polygon terlihat.
-    map.fitBounds(boundsKomplek, { padding: [20, 20], maxZoom: 18 });
+    // Mengambil seluruh batas wilayah komplek yang tersedia.
+    const semuaBatas = Object.values(petaKomplek)
+        .filter(peta => peta.batas.length >= 3)
+        .flatMap(peta => peta.batas);
 
-    // Tambahkan layer citra satelit sebagai latar peta.
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-        maxZoom: 19
-    }).addTo(map);
+    // Membuat batas keseluruhan wilayah peta.
+    const boundsSemuaKomplek = semuaBatas.length
+        ? L.latLngBounds(semuaBatas)
+        : null;
 
-    // Gambar batas komplek di atas layer peta.
-    L.polygon(batasKomplek, {
-        color: '#0d6efd',
-        weight: 3,
-        fillColor: '#0d6efd',
-        fillOpacity: 0.12,
-        interactive: false
-    }).addTo(map);
+    // Menyiapkan pengaturan awal peta.
+    const opsiPeta = {};
+
+    if (boundsSemuaKomplek) {
+        opsiPeta.maxBounds = boundsSemuaKomplek.pad(0.5);
+        opsiPeta.maxBoundsViscosity = 0.8;
+    }
+
+    const map = L.map('mapKomplek', opsiPeta);
+
+    // Menentukan tampilan awal peta.
+    if (boundsSemuaKomplek) {
+        map.fitBounds(boundsSemuaKomplek, {
+            padding: [20, 20],
+            maxZoom: 18
+        });
+    } else {
+        map.setView([0, 0], 2);
+    }
+
+    // Menambahkan layer citra satelit.
+    L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+            attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+            maxZoom: 19
+        }
+    ).addTo(map);
+
+    // Menampilkan polygon setiap komplek.
+    const polygonLayer = L.layerGroup().addTo(map);
+
+    Object.entries(petaKomplek).forEach(([namaKomplek, peta]) => {
+        if (peta.batas.length < 3) return;
+
+        L.polygon(peta.batas, {
+            color: '#0d6efd',
+            weight: 3,
+            fillColor: '#0d6efd',
+            fillOpacity: 0.12,
+            interactive: false
+        }).addTo(polygonLayer);
+    });
 
     const markerLayer = L.layerGroup().addTo(map);
-    const statusPencarian = document.getElementById('statusPencarianPeta');
+
+    const statusPencarian = document.getElementById(
+        'statusPencarianPeta'
+    );
+
+    // Mengarahkan peta ke komplek yang dipilih.
+    function fokusKomplek(namaKomplek) {
+        const peta = petaKomplek[namaKomplek];
+
+        if (!peta) return;
+
+        if (peta.batas.length >= 3) {
+            const bounds = L.latLngBounds(peta.batas);
+
+            map.flyToBounds(bounds.pad(0.2), {
+                duration: 0.8,
+                maxZoom: 18
+            });
+        } else if (
+            Number.isFinite(peta.center[0]) &&
+            Number.isFinite(peta.center[1])
+        ) {
+            map.flyTo(peta.center, peta.zoom || 17, {
+                duration: 0.8
+            });
+        }
+    }
 
     function tampilkanWarga() {
-        // Hapus marker sebelumnya sebelum menampilkan hasil filter terbaru.
+        // Menghapus marker sebelumnya.
         markerLayer.clearLayers();
 
         const namaCari = document.getElementById('searchWarga')
@@ -218,93 +283,157 @@
         const komplekDipilih = document.getElementById('filterKomplek')
             .value;
 
-        // Pilih rumah yang nama penghuninya dan kompleknya cocok dengan input.
+        // Memfilter rumah berdasarkan nama warga dan komplek.
         const hasilCari = rumahWarga.filter(rumah => {
             const cocokNama = namaCari === ''
-                || rumah.warga.some(nama => nama.toLowerCase().includes(namaCari));
+                || rumah.warga.some(nama =>
+                    nama.toLowerCase().includes(namaCari)
+                );
+
             const cocokKomplek = komplekDipilih === 'Semua'
                 || rumah.komplek === komplekDipilih;
 
             return cocokNama && cocokKomplek;
         });
 
-        // Hanya gunakan rumah yang memiliki latitude dan longitude berupa angka valid.
+        // Memastikan koordinat rumah valid.
         const rumahBerkoordinat = hasilCari.filter(rumah =>
-            rumah.latitude !== null && rumah.longitude !== null
-            && Number.isFinite(Number(rumah.latitude))
-            && Number.isFinite(Number(rumah.longitude))
+            rumah.latitude !== null &&
+            rumah.longitude !== null &&
+            Number.isFinite(Number(rumah.latitude)) &&
+            Number.isFinite(Number(rumah.longitude))
         );
+
         const markerHasil = [];
 
         rumahBerkoordinat.forEach(rumah => {
-                // Warna marker dibedakan berdasarkan kode komplek.
-                const marker = L.circleMarker([Number(rumah.latitude), Number(rumah.longitude)], {
+            // Menentukan warna marker berdasarkan komplek.
+            const warna = rumah.komplek === 'E1'
+                ? 'blue'
+                : rumah.komplek === 'E2'
+                    ? 'green'
+                    : 'orange';
+
+            const marker = L.circleMarker(
+                [
+                    Number(rumah.latitude),
+                    Number(rumah.longitude)
+                ],
+                {
                     radius: 9,
-                    color: rumah.komplek === 'E1' ? 'blue' : (rumah.komplek === 'E2' ? 'green' : 'orange'),
-                    fillColor: rumah.komplek === 'E1' ? 'blue' : (rumah.komplek === 'E2' ? 'green' : 'orange'),
+                    color: warna,
+                    fillColor: warna,
                     fillOpacity: 0.9,
                     weight: 2
-                })
-                // Susun popup dengan elemen teks agar nama penghuni tidak diperlakukan sebagai HTML.
-                .bindPopup((() => {
-                    const popup = document.createElement('div');
-                    const nama = document.createElement('strong');
-                    nama.textContent = rumah.warga.join(', ');
-                    popup.append(nama, document.createElement('br'));
-                    popup.append(`Komplek ${rumah.komplek ?? '-'} — Rumah ${rumah.nomor ?? '-'}`);
-                    if (rumah.alamat) {
-                        popup.append(document.createElement('br'), rumah.alamat);
-                    }
-                    return popup;
-                })()).addTo(markerLayer);
-                markerHasil.push(marker);
-
-                // Jika halaman dibuka dengan ?warga=id, buka popup rumah warga tersebut.
-                if (Number(rumah.id) === Number(rumahTerpilihId)) {
-                    marker.openPopup();
                 }
-            });
+            );
 
+            // Membuat popup informasi rumah.
+            const popup = document.createElement('div');
+            const nama = document.createElement('strong');
+
+            nama.textContent = rumah.warga.join(', ');
+
+            popup.append(nama, document.createElement('br'));
+
+            popup.append(
+                `Komplek ${rumah.komplek ?? '-'} — Rumah ${rumah.nomor ?? '-'}`
+            );
+
+            if (rumah.alamat) {
+                popup.append(
+                    document.createElement('br'),
+                    rumah.alamat
+                );
+            }
+
+            marker.bindPopup(popup).addTo(markerLayer);
+
+            markerHasil.push(marker);
+
+            // Membuka popup jika rumah merupakan rumah warga terpilih.
+            if (Number(rumah.id) === Number(rumahTerpilihId)) {
+                marker.openPopup();
+            }
+        });
+
+        // Mengatur tampilan berdasarkan hasil pencarian.
         if (namaCari !== '' || komplekDipilih !== 'Semua') {
             if (markerHasil.length === 1) {
-                // Satu hasil: arahkan peta langsung ke marker tersebut.
-                map.flyTo(markerHasil[0].getLatLng(), 18, { duration: 0.8 });
+                map.flyTo(
+                    markerHasil[0].getLatLng(),
+                    18,
+                    { duration: 0.8 }
+                );
+
                 markerHasil[0].openPopup();
+
             } else if (markerHasil.length > 1) {
-                // Banyak hasil: sesuaikan tampilan agar semua marker terlihat.
-                map.flyToBounds(L.featureGroup(markerHasil).getBounds().pad(0.2), {
-                    duration: 0.8,
-                    maxZoom: 17
-                });
+                map.flyToBounds(
+                    L.featureGroup(markerHasil).getBounds().pad(0.2),
+                    {
+                        duration: 0.8,
+                        maxZoom: 17
+                    }
+                );
+
+            } else if (namaCari === '' && komplekDipilih !== 'Semua') {
+                fokusKomplek(komplekDipilih);
             }
 
+            // Menampilkan status pencarian.
             if (hasilCari.length === 0) {
-                statusPencarian.textContent = 'Warga tidak ditemukan di komplek yang dipilih.';
-                statusPencarian.className = 'small text-warning mb-3';
+                statusPencarian.textContent =
+                    'Warga tidak ditemukan di komplek yang dipilih.';
+
+                statusPencarian.className =
+                    'small text-warning mb-3';
+
             } else if (markerHasil.length === 0) {
-                statusPencarian.textContent = 'Warga ditemukan, tetapi koordinat rumah belum tersedia.';
-                statusPencarian.className = 'small text-warning mb-3';
+                statusPencarian.textContent =
+                    'Warga ditemukan, tetapi koordinat rumah belum tersedia.';
+
+                statusPencarian.className =
+                    'small text-warning mb-3';
+
             } else {
-                statusPencarian.textContent = `${markerHasil.length} lokasi rumah ditemukan dan ditampilkan pada peta.`;
-                statusPencarian.className = 'small text-success mb-3';
+                statusPencarian.textContent =
+                    `${markerHasil.length} lokasi rumah ditemukan dan ditampilkan pada peta.`;
+
+                statusPencarian.className =
+                    'small text-success mb-3';
             }
+
         } else {
             statusPencarian.textContent = '';
-            statusPencarian.className = 'small text-secondary mb-3';
+            statusPencarian.className =
+                'small text-secondary mb-3';
+
+            // Kembali menampilkan seluruh wilayah komplek.
+            if (boundsSemuaKomplek) {
+                map.flyToBounds(boundsSemuaKomplek, {
+                    padding: [20, 20],
+                    maxZoom: 18,
+                    duration: 0.8
+                });
+            }
         }
     }
 
-    // Perbarui marker saat teks pencarian atau pilihan komplek berubah.
+    // Menjalankan pencarian ketika nama warga berubah.
     document.getElementById('searchWarga')
         .addEventListener('input', tampilkanWarga);
 
+    // Menjalankan filter ketika komplek berubah.
     document.getElementById('filterKomplek')
         .addEventListener('change', tampilkanWarga);
 
+    // Menampilkan data pertama kali.
     tampilkanWarga();
 
-    // Hitung ulang ukuran peta setelah layout halaman selesai ditampilkan.
+    // Memperbarui ukuran peta setelah halaman selesai ditampilkan.
     setTimeout(() => map.invalidateSize(), 300);
 </script>
+
 
 @endsection

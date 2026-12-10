@@ -10,22 +10,71 @@ use App\Models\Warga;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use RuntimeException;
+use Yajra\DataTables\Facades\DataTables;
 
 class WargaController extends Controller
 {
+    private const EXPORT_SECTIONS = [
+        'Data Pribadi' => [
+            'ID Warga',
+            'NIK',
+            'Nama Lengkap',
+            'Jenis Kelamin',
+            'Tempat Lahir',
+            'Tanggal Lahir',
+            'Agama',
+            'Nomor HP',
+            'Alamat Warga',
+            'Status Perkawinan',
+            'Hubungan Keluarga',
+            'Asal Warga',
+            'Asal Daerah',
+            'Tahun Mulai Tinggal',
+        ],
+        'Data Keluarga' => [
+            'Nomor KK',
+            'Nama Kepala Keluarga',
+            'Anggota Keluarga',
+        ],
+        'Data Rumah dan Komplek' => [
+            'Nama Komplek',
+            'Nomor Rumah',
+            'Alamat Rumah',
+            'Latitude',
+            'Longitude',
+        ],
+        'Dokumen' => [
+            'Dokumen Warga',
+            'Dokumen Keluarga',
+            'Dokumen KK Tersimpan',
+        ],
+        'Informasi Tambahan' => [
+            'Dibuat Pada',
+            'Diperbarui Pada',
+        ],
+    ];
+
     // Menampilkan semua data warga
     public function index(Request $request)
     {
         $isAdmin = $request->user()?->role === 'admin';
-        $query = Warga::with('keluarga.rumah.komplek');
 
         if ($isAdmin) {
-            $query->with(['dokumen', 'keluarga.dokumen']);
+            return view('admin.data-warga.data-warga');
         }
+
+        $query = Warga::query()
+            ->select(['id', 'keluarga_id', 'nama', 'jenis_kelamin'])
+            ->with([
+                'keluarga:id,rumah_id',
+                'keluarga.rumah:id,komplek_id',
+                'keluarga.rumah.komplek:id,nama_komplek',
+            ]);
 
         if (in_array($request->query('komplek'), ['E1', 'E2', 'E3'])) {
             $kode = $request->query('komplek');
@@ -38,21 +87,121 @@ class WargaController extends Controller
         if ($request->filled('cari')) {
             $cari = $request->query('cari');
 
-            $query->where(function ($q) use ($cari, $isAdmin) {
-                $q->where('nama', 'like', "%{$cari}%")
-                    ->when(
-                        $isAdmin,
-                        fn ($q) => $q->orWhere('nik', 'like', "%{$cari}%")
-                    );
-            });
+            $query->where('nama', 'like', "%{$cari}%");
         }
 
         $warga = $query->latest()->paginate(10)->withQueryString();
 
-        return view(
-            $isAdmin ? 'admin.data-warga.data-warga' : 'warga.data-warga',
-            compact('warga')
-        );
+        return view('warga.data-warga', compact('warga'));
+    }
+
+    public function datatable(Request $request)
+    {
+        $query = Warga::query()
+            ->leftJoin('keluarga', 'warga.keluarga_id', '=', 'keluarga.id')
+            ->leftJoin('rumah', 'keluarga.rumah_id', '=', 'rumah.id')
+            ->leftJoin('komplek', 'rumah.komplek_id', '=', 'komplek.id')
+            ->select([
+                'warga.id',
+                'warga.nama',
+                'warga.nik',
+                'warga.hubungan_keluarga',
+                'keluarga.no_kk',
+                'rumah.nomor_rumah',
+                'komplek.nama_komplek',
+            ]);
+
+        if (in_array($request->query('komplek'), ['E1', 'E2', 'E3'], true)) {
+            $query->where('komplek.nama_komplek', $request->query('komplek'));
+        }
+
+        return DataTables::eloquent($query)
+            ->filter(function ($query) use ($request): void {
+                $keyword = trim((string) $request->input('search.value', ''));
+
+                if ($keyword === '') {
+                    return;
+                }
+
+                $query->where(function ($query) use ($keyword): void {
+                    $query->where('warga.nama', 'like', "%{$keyword}%")
+                        ->orWhere('warga.nik', 'like', "%{$keyword}%")
+                        ->orWhere('keluarga.no_kk', 'like', "%{$keyword}%");
+                });
+            })
+            ->addColumn('aksi', fn (Warga $warga): string => $this->actionButtons($warga))
+            ->rawColumns(['aksi'])
+            ->toJson();
+    }
+
+    private function actionButtons(Warga $warga): string
+    {
+        $detailUrl = route('data-warga.show', $warga->id);
+        $editUrl = route('data-warga.edit', $warga->id);
+        $deleteUrl = route('data-warga.destroy', $warga->id);
+        $csrfToken = e(csrf_token());
+
+        return <<<HTML
+            <div class="d-flex justify-content-center gap-2">
+                <a href="{$detailUrl}" class="btn btn-light border btn-sm"
+                    title="Lihat detail" aria-label="Lihat detail warga">
+                    <i class="fa-solid fa-eye text-primary"></i>
+                </a>
+                <a href="{$editUrl}" class="btn btn-warning btn-sm text-dark"
+                    title="Edit identitas warga" aria-label="Edit data warga">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                </a>
+                <form action="{$deleteUrl}" method="POST" class="m-0"
+                    onsubmit="return confirm('Yakin ingin menghapus data warga ini?')">
+                    <input type="hidden" name="_token" value="{$csrfToken}">
+                    <input type="hidden" name="_method" value="DELETE">
+                    <button type="submit" class="btn btn-danger btn-sm text-white"
+                        title="Hapus warga" aria-label="Hapus data warga">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </form>
+            </div>
+            HTML;
+    }
+
+    public function myProfile(Request $request): View
+    {
+        $user = $request->user();
+        $keluarga = $user
+            ->keluarga()
+            ->select(['keluarga.id', 'rumah_id', 'no_kk', 'nama_kk'])
+            ->with([
+                'rumah:id,komplek_id,nomor_rumah,alamat',
+                'rumah.komplek:id,nama_komplek',
+                'warga:id,keluarga_id,nama,jenis_kelamin,tempat_lahir,tanggal_lahir,agama,status_nikah,hubungan_keluarga',
+            ])
+            ->first();
+        $warga = null;
+
+        if ($keluarga && $user->warga_id) {
+            $warga = Warga::query()
+                ->whereKey($user->warga_id)
+                ->where('keluarga_id', $keluarga->id)
+                ->first([
+                    'id',
+                    'keluarga_id',
+                    'nama',
+                    'nik',
+                    'jenis_kelamin',
+                    'tempat_lahir',
+                    'tanggal_lahir',
+                    'agama',
+                    'no_hp',
+                    'alamat',
+                    'status_nikah',
+                    'hubungan_keluarga',
+                    'asal_warga',
+                    'asal_daerah',
+                    'tahun_mulai_tinggal',
+                ]);
+        }
+
+        return view('warga.profil', compact('warga', 'keluarga'));
     }
 
     // Menampilkan form tambah warga
@@ -480,12 +629,16 @@ class WargaController extends Controller
         return true;
     }
 
-    // Menampilkan detail warga
-    public function show(string $id)
+    public function show(string $id): View
     {
-        $warga = Warga::findOrFail($id);
+        $warga = Warga::with([
+            'keluarga.rumah.komplek',
+            'keluarga.dokumen',
+            'keluarga.warga.dokumen',
+            'dokumen',
+        ])->findOrFail($id);
 
-        return view('detail-warga', compact('warga'));
+        return view('admin.data-warga.show', compact('warga'));
     }
 
     // Menampilkan form edit warga
@@ -512,7 +665,7 @@ class WargaController extends Controller
                 'required',
                 'string',
                 'regex:/^[0-9]{16}$/',
-                Rule::unique('warga', 'nik')->ignore($warga->id),
+                'unique:warga,nik,'.$warga->id,
             ],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],
             'tanggal_lahir' => ['nullable', 'date', 'before:today'],
@@ -534,7 +687,7 @@ class WargaController extends Controller
                 'required',
                 'string',
                 'regex:/^[0-9]{16}$/',
-                Rule::unique('keluarga', 'no_kk')->ignore($keluarga->id),
+                'unique:keluarga,no_kk,'.$keluarga->id,
             ],
             'komplek' => ['required', 'in:E1,E2,E3'],
             'nomor_rumah' => ['required', 'string', 'max:20'],
@@ -593,7 +746,7 @@ class WargaController extends Controller
                 $warga,
                 $keluarga,
                 &$filePaths,
-                &$oldFilePaths
+                &$oldFilePaths,
             ) {
                 $komplek = Komplek::firstOrCreate([
                     'nama_komplek' => $data['komplek'],
@@ -698,6 +851,12 @@ class WargaController extends Controller
                 $warga = Warga::query()
                     ->lockForUpdate()
                     ->findOrFail($id);
+                $keluarga = Keluarga::query()
+                    ->lockForUpdate()
+                    ->findOrFail($warga->keluarga_id);
+                $rumah = Rumah::query()
+                    ->lockForUpdate()
+                    ->findOrFail($keluarga->rumah_id);
                 $dokumenWarga = Dokumen::query()
                     ->where('warga_id', $warga->id)
                     ->lockForUpdate()
@@ -733,6 +892,30 @@ class WargaController extends Controller
                     throw new RuntimeException('Gagal menghapus data warga.');
                 }
 
+                if (! $keluarga->warga()->exists()) {
+                    $dokumenKeluarga = $keluarga->dokumen()
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($dokumenKeluarga as $dokumen) {
+                        if ($dokumen->file_path) {
+                            $filePaths[] = $dokumen->file_path;
+                        }
+                    }
+
+                    if ($keluarga->dokumen_kk) {
+                        $filePaths[] = $keluarga->dokumen_kk;
+                    }
+
+                    if (! $keluarga->delete()) {
+                        throw new RuntimeException('Gagal menghapus data keluarga.');
+                    }
+
+                    if (! Keluarga::where('rumah_id', $rumah->id)->exists() && ! $rumah->delete()) {
+                        throw new RuntimeException('Gagal menghapus data rumah yang sudah tidak digunakan.');
+                    }
+                }
+
                 return array_values(array_unique($filePaths));
             })();
 
@@ -752,7 +935,10 @@ class WargaController extends Controller
         $disk = Storage::disk('public');
 
         foreach ($filePaths as $path) {
-            if (Dokumen::where('file_path', $path)->exists()) {
+            if (
+                Dokumen::where('file_path', $path)->exists()
+                || Keluarga::where('dokumen_kk', $path)->exists()
+            ) {
                 continue;
             }
 
@@ -765,51 +951,196 @@ class WargaController extends Controller
 
         return redirect()
             ->route('data-warga')
-            ->with('success', 'Data warga berhasil dihapus.');
+            ->with('success', 'Data warga berhasil dihapus. Data keluarga dan rumah yang tidak lagi digunakan juga dibersihkan.');
     }
 
-    public function exportExcel(Request $request)
+    public function exportExcel()
     {
-        $fileName = 'data-warga-rt0411-'.date('Y-m-d').'.csv';
-        $warga = Warga::with('keluarga.rumah.komplek')->get();
+        $records = $this->getExportRecords();
+        $headers = ['No.'];
 
-        $headers = [
-            'Content-type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=$fileName",
-            'Pragma' => 'no-cache',
-            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0',
-        ];
+        foreach (self::EXPORT_SECTIONS as $fields) {
+            $headers = array_merge($headers, $fields);
+        }
 
-        $callback = function () use ($warga) {
+        $fileName = 'data-warga-rt0511-'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($records, $headers): void {
             $file = fopen('php://output', 'w');
-            fputcsv($file, ['No', 'Nama Warga', 'NIK', 'Jenis Kelamin', 'Tempat Lahir', 'Tanggal Lahir', 'Agama', 'No HP', 'Komplek', 'No Rumah', 'Hubungan Keluarga']);
 
-            foreach ($warga as $index => $item) {
-                fputcsv($file, [
-                    $index + 1,
-                    $item->nama,
-                    $item->nik,
-                    $item->jenis_kelamin,
-                    $item->tempat_lahir,
-                    $item->tanggal_lahir?->format('d-m-Y'),
-                    $item->agama,
-                    $item->no_hp,
-                    $item->keluarga?->rumah?->komplek?->nama_komplek ?? '-',
-                    $item->keluarga?->rumah?->nomor_rumah ?? '-',
-                    $item->hubungan_keluarga,
-                ]);
+            if ($file === false) {
+                throw new RuntimeException('File ekspor tidak dapat dibuat.');
             }
-            fclose($file);
-        };
 
-        return response()->stream($callback, 200, $headers);
+            fwrite($file, "\xEF\xBB\xBF");
+            fputcsv($file, $headers, ',', '"', '\\');
+
+            foreach ($records as $index => $record) {
+                $row = [$index + 1];
+
+                foreach (self::EXPORT_SECTIONS as $section => $fields) {
+                    foreach ($fields as $field) {
+                        $row[] = $this->prepareCsvValue($record[$section][$field], $field);
+                    }
+                }
+
+                fputcsv($file, $row, ',', '"', '\\');
+            }
+
+            fclose($file);
+        }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function exportPdf(Request $request)
+    public function exportPdf(): View
     {
-        $warga = Warga::with('keluarga.rumah.komplek')->get();
+        return view('admin.data-warga.pdf', [
+            'records' => $this->getExportRecords(),
+            'sections' => self::EXPORT_SECTIONS,
+            'exportedAt' => now(),
+        ]);
+    }
 
-        return view('admin.data-warga.pdf', compact('warga'));
+    private function getExportRecords(): array
+    {
+        return $this->getWargaForExport()
+            ->map(fn (Warga $warga): array => [
+                'Data Pribadi' => $this->personalExportData($warga),
+                'Data Keluarga' => $this->familyExportData($warga),
+                'Data Rumah dan Komplek' => $this->homeExportData($warga),
+                'Dokumen' => $this->documentExportData($warga),
+                'Informasi Tambahan' => [
+                    'Dibuat Pada' => $this->exportValue($warga->created_at?->format('d-m-Y H:i')),
+                    'Diperbarui Pada' => $this->exportValue($warga->updated_at?->format('d-m-Y H:i')),
+                ],
+            ])
+            ->all();
+    }
+
+    private function getWargaForExport(): Collection
+    {
+        return Warga::query()
+            ->with([
+                'dokumen:id,warga_id,jenis_dokumen,nama_file,created_at',
+                'keluarga:id,rumah_id,no_kk,nama_kk,dokumen_kk',
+                'keluarga.dokumen:id,keluarga_id,jenis_dokumen,nama_file,created_at',
+                'keluarga.warga:id,keluarga_id,nama,nik,hubungan_keluarga',
+                'keluarga.rumah:id,komplek_id,nomor_rumah,alamat,latitude,longitude',
+                'keluarga.rumah.komplek:id,nama_komplek',
+            ])
+            ->orderBy('nama')
+            ->get();
+    }
+
+    private function personalExportData(Warga $warga): array
+    {
+        return [
+            'ID Warga' => $this->exportValue($warga->id),
+            'NIK' => $this->exportValue($warga->nik),
+            'Nama Lengkap' => $this->exportValue($warga->nama),
+            'Jenis Kelamin' => $this->exportValue($warga->jenis_kelamin),
+            'Tempat Lahir' => $this->exportValue($warga->tempat_lahir),
+            'Tanggal Lahir' => $this->exportValue($warga->tanggal_lahir?->format('d-m-Y')),
+            'Agama' => $this->exportValue($warga->agama),
+            'Nomor HP' => $this->exportValue($warga->no_hp),
+            'Alamat Warga' => $this->exportValue($warga->alamat),
+            'Status Perkawinan' => $this->exportValue($warga->status_nikah),
+            'Hubungan Keluarga' => $this->exportValue($warga->hubungan_keluarga),
+            'Asal Warga' => $this->exportValue($warga->asal_warga),
+            'Asal Daerah' => $this->exportValue($warga->asal_daerah),
+            'Tahun Mulai Tinggal' => $this->exportValue($warga->tahun_mulai_tinggal),
+        ];
+    }
+
+    private function familyExportData(Warga $warga): array
+    {
+        $keluarga = $warga->keluarga;
+
+        return [
+            'Nomor KK' => $this->exportValue($keluarga?->no_kk),
+            'Nama Kepala Keluarga' => $this->exportValue($keluarga?->nama_kk),
+            'Anggota Keluarga' => $this->familyMemberSummary($keluarga?->warga ?? collect()),
+        ];
+    }
+
+    private function homeExportData(Warga $warga): array
+    {
+        $rumah = $warga->keluarga?->rumah;
+
+        return [
+            'Nama Komplek' => $this->exportValue($rumah?->komplek?->nama_komplek),
+            'Nomor Rumah' => $this->exportValue($rumah?->nomor_rumah),
+            'Alamat Rumah' => $this->exportValue($rumah?->alamat),
+            'Latitude' => $this->exportValue($rumah?->latitude),
+            'Longitude' => $this->exportValue($rumah?->longitude),
+        ];
+    }
+
+    private function documentExportData(Warga $warga): array
+    {
+        $keluarga = $warga->keluarga;
+
+        return [
+            'Dokumen Warga' => $this->documentSummary($warga->dokumen),
+            'Dokumen Keluarga' => $this->documentSummary($keluarga?->dokumen ?? collect()),
+            'Dokumen KK Tersimpan' => $this->exportValue(
+                $keluarga?->dokumen_kk ? basename($keluarga->dokumen_kk) : null
+            ),
+        ];
+    }
+
+    private function exportValue(mixed $value): string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return 'Belum ada data';
+        }
+
+        return (string) $value;
+    }
+
+    private function familyMemberSummary(Collection $members): string
+    {
+        if ($members->isEmpty()) {
+            return 'Belum ada data';
+        }
+
+        return $members
+            ->map(fn (Warga $member) => implode(' | ', [
+                'Nama: '.$this->exportValue($member->nama),
+                'NIK: '.$this->exportValue($member->nik),
+                'Hubungan: '.$this->exportValue($member->hubungan_keluarga),
+            ]))
+            ->implode("\n");
+    }
+
+    private function documentSummary(Collection $documents): string
+    {
+        if ($documents->isEmpty()) {
+            return 'Belum ada data';
+        }
+
+        return $documents
+            ->map(fn (Dokumen $document) => implode(' - ', [
+                $this->exportValue($document->jenis_dokumen),
+                $this->exportValue($document->nama_file),
+                $this->exportValue($document->file_path ? basename($document->file_path) : null),
+                $this->exportValue($document->created_at?->format('d-m-Y H:i')),
+            ]))
+            ->implode("\n");
+    }
+
+    private function prepareCsvValue(string $value, string $field): string
+    {
+        if (
+            $value !== 'Belum ada data'
+            && in_array($field, ['NIK', 'Nomor KK', 'Nomor HP'], true)
+        ) {
+            return "'".$value;
+        }
+
+        if (! is_numeric($value) && preg_match('/^[\x00-\x20]*[=+\-@]/', $value) === 1) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 }

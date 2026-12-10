@@ -16,4 +16,9 @@ class Komplek extends Model
     {
         return $this->hasMany(Rumah::class);
     }
+
+    public function peta()
+    {
+        return $this->hasOne(Peta::class, 'komplek_id');
+    }
 }

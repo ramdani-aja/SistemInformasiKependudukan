@@ -27,9 +27,8 @@ Route::get('/kegiatan/{kegiatan}/foto', [KegiatanController::class, 'photo'])
 | Hanya bisa diakses pengunjung yang belum login.
 */
 Route::middleware(['IsGuest'])->group(function () {
-    Route::get('/login', function () {
-        return view('auth.login');
-    })->name('login');
+    Route::view('/login', 'auth.login')
+        ->name('login');
 
     Route::post('/login', [UserController::class, 'authenticate'])
         ->name('login.authenticate');
@@ -59,6 +58,8 @@ Route::middleware(['IsLoggedIn'])->group(function () {
 Route::middleware(['IsLoggedIn', 'IsWarga'])->group(function () {
     Route::get('/warga/dashboard', [UserController::class, 'wargaDashboard'])
         ->name('warga.dashboard');
+    Route::get('/warga/profil', [WargaController::class, 'myProfile'])
+        ->name('warga.profil');
 
     Route::get('/warga/pengumuman', [InformasiWargaController::class, 'pengumuman'])
         ->name('warga.pengumuman.index');
@@ -91,6 +92,9 @@ Route::middleware(['IsLoggedIn', 'IsAdmin'])->group(function () {
     Route::get('/data-warga', [WargaController::class, 'index'])
         ->name('data-warga');
 
+    Route::get('/data-warga/data', [WargaController::class, 'datatable'])
+        ->name('data-warga.data');
+
     Route::get('/data-warga/excel', [WargaController::class, 'exportExcel'])
         ->name('data-warga.excel');
 
@@ -102,6 +106,9 @@ Route::middleware(['IsLoggedIn', 'IsAdmin'])->group(function () {
 
     Route::post('/tambah-data-warga', [WargaController::class, 'store'])
         ->name('tambah-data-warga.store');
+
+    Route::get('/data-warga/{id}', [WargaController::class, 'show'])
+        ->name('data-warga.show');
 
     Route::get('/data-warga/{id}/edit', [WargaController::class, 'edit'])
         ->name('data-warga.edit');
@@ -117,6 +124,9 @@ Route::middleware(['IsLoggedIn', 'IsAdmin'])->group(function () {
         ->name('peta-komplek');
 
     // Pengelolaan dokumen warga.
+    Route::get('/dokumen/keluarga/{keluarga}/kk', [DokumenController::class, 'downloadFamilyCard'])
+        ->name('dokumen.keluarga.download');
+
     Route::get('/dokumen/{dokumen}/download', [DokumenController::class, 'download'])
         ->name('dokumen.download');
 
@@ -124,9 +134,8 @@ Route::middleware(['IsLoggedIn', 'IsAdmin'])->group(function () {
         ->name('dokumen.destroy');
 
     // Halaman Admin & Manajemen Akun Warga
-    Route::get('/admin', function () {
-        return view('admin.admin');
-    })->name('admin');
+    Route::view('/admin', 'admin.admin')
+        ->name('admin');
 
     Route::put('/admin/profile', [UserController::class, 'updateAdminProfile'])
         ->name('admin.profile.update');

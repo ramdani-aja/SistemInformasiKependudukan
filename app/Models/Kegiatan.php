@@ -20,12 +20,9 @@ class Kegiatan extends Model
         'status',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'tanggal' => 'date',
-        ];
-    }
+    protected $casts = [
+        'tanggal' => 'date',
+    ];
 
     public function user(): BelongsTo
     {
@@ -37,10 +34,14 @@ class Kegiatan extends Model
         $today ??= now(config('app.timezone'))->toDateString();
 
         return $query
-            ->where('status', 'published')
-            ->orderByRaw('CASE WHEN tanggal >= ? THEN 0 ELSE 1 END', [$today])
-            ->orderByRaw('CASE WHEN tanggal >= ? THEN tanggal END ASC', [$today])
-            ->orderByRaw('CASE WHEN tanggal < ? THEN tanggal END DESC', [$today])
-            ->orderByDesc('id');
+        ->where('status', 'published')
+        // Kegiatan mendatang ditampilkan lebih dahulu
+        ->orderByRaw('tanggal < ?', [$today])
+        // Kegiatan mendatang: tanggal terdekat dahulu
+        ->orderByRaw('CASE WHEN tanggal >= ? THEN tanggal END ASC', [$today])
+        // Kegiatan yang lewat: tanggal terbaru dahulu
+        ->orderByRaw('CASE WHEN tanggal < ? THEN tanggal END DESC', [$today])
+        // Jika tanggal sama, ID terbesar dahulu
+        ->orderByDesc('id');
     }
 }

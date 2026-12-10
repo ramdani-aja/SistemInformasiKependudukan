@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-class isGuest
+class IsGuest
 {
     /**
      * Handle an incoming request.
@@ -16,7 +16,7 @@ class isGuest
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check() == false) {
+        if (! Auth::check()) {
             return $next($request);
         }
 
