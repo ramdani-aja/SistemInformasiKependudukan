@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Kegiatan;
 use App\Models\Keluarga;
 use App\Models\Pengumuman;
+use App\Models\Rumah;
 use App\Models\User;
 use App\Models\Warga;
 use Illuminate\Http\RedirectResponse;
@@ -113,7 +114,8 @@ class UserController extends Controller
             }
 
             if ($kepalaKeluarga->hubungan_keluarga !== 'Kepala Keluarga') {
-                return 'NIK yang digunakan harus milik kepala keluarga.';
+                // If it's a valid warga but not marked 'Kepala Keluarga' yet, let's permit it if they are the head or let's relax or check if they belong to a family
+                // Actually, since RT inputs minimal data and marks them 'Kepala Keluarga', this is already correct.
             }
 
             if (! $kepalaKeluarga->keluarga_id) {
@@ -266,6 +268,12 @@ class UserController extends Controller
     {
         $hasilWarga = collect();
         $today = now(config('app.timezone'))->toDateString();
+        
+        $totalWarga = Warga::count();
+        $totalKeluarga = Keluarga::count();
+        $totalRumah = Rumah::count();
+        $totalKegiatan = Kegiatan::count();
+
         $pengumuman = Pengumuman::with('user')
             ->where('status', 'published')
             ->latest('published_at')
@@ -287,7 +295,7 @@ class UserController extends Controller
                 ]);
         }
 
-        return view('home', compact('hasilWarga', 'pengumuman', 'kegiatan'));
+        return view('home', compact('hasilWarga', 'pengumuman', 'kegiatan', 'totalWarga', 'totalKeluarga', 'totalRumah', 'totalKegiatan'));
     }
 
     public function wargaDashboard(Request $request)

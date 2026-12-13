@@ -13,8 +13,8 @@ class AdminSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'admin0411@gmail.com'],
             [
-                'name' => 'Pengurus RT 04/11',
-                'password' => Hash::make('admin0411'),
+                'name' => 'Pengurus RT 05/11',
+                'password' => Hash::make('admin0511'),
                 'role' => 'admin',
                 'status' => 'active',
             ],

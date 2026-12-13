@@ -34,14 +34,14 @@ class Kegiatan extends Model
         $today ??= now(config('app.timezone'))->toDateString();
 
         return $query
-        ->where('status', 'published')
+            ->where('status', 'published')
         // Kegiatan mendatang ditampilkan lebih dahulu
-        ->orderByRaw('tanggal < ?', [$today])
+            ->orderByRaw('tanggal < ?', [$today])
         // Kegiatan mendatang: tanggal terdekat dahulu
-        ->orderByRaw('CASE WHEN tanggal >= ? THEN tanggal END ASC', [$today])
+            ->orderByRaw('CASE WHEN tanggal >= ? THEN tanggal END ASC', [$today])
         // Kegiatan yang lewat: tanggal terbaru dahulu
-        ->orderByRaw('CASE WHEN tanggal < ? THEN tanggal END DESC', [$today])
+            ->orderByRaw('CASE WHEN tanggal < ? THEN tanggal END DESC', [$today])
         // Jika tanggal sama, ID terbesar dahulu
-        ->orderByDesc('id');
+            ->orderByDesc('id');
     }
 }

@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Peta;
 use App\Models\Rumah;
 use App\Models\Warga;
-use App\Models\Peta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

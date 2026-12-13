@@ -58,8 +58,16 @@ Route::middleware(['IsLoggedIn'])->group(function () {
 Route::middleware(['IsLoggedIn', 'IsWarga'])->group(function () {
     Route::get('/warga/dashboard', [UserController::class, 'wargaDashboard'])
         ->name('warga.dashboard');
+    Route::get('/warga/lengkapi-data', [WargaController::class, 'lengkapiDataForm'])
+        ->name('warga.lengkapi-data');
+    Route::post('/warga/lengkapi-data', [WargaController::class, 'lengkapiDataSubmit'])
+        ->name('warga.lengkapi-data.store');
     Route::get('/warga/profil', [WargaController::class, 'myProfile'])
         ->name('warga.profil');
+    Route::get('/warga/profil/edit', [WargaController::class, 'wargaEdit'])
+        ->name('warga.profil.edit');
+    Route::put('/warga/profil', [WargaController::class, 'wargaUpdate'])
+        ->name('warga.profil.update');
 
     Route::get('/warga/pengumuman', [InformasiWargaController::class, 'pengumuman'])
         ->name('warga.pengumuman.index');
@@ -118,6 +126,12 @@ Route::middleware(['IsLoggedIn', 'IsAdmin'])->group(function () {
 
     Route::delete('/data-warga/{id}', [WargaController::class, 'destroy'])
         ->name('data-warga.destroy');
+
+    Route::post('/data-warga/{id}/approve', [WargaController::class, 'approveData'])
+        ->name('data-warga.approve');
+
+    Route::post('/data-warga/{id}/reject', [WargaController::class, 'rejectData'])
+        ->name('data-warga.reject');
 
     // Peta Komplek
     Route::get('/peta-komplek', [PetaKomplekController::class, 'index'])
