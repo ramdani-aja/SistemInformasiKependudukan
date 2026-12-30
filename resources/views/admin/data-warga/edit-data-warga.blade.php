@@ -5,12 +5,21 @@
 
 @section('content')
 <div class="page-content">
-    <div class="mb-4">
-        <a href="{{ route('data-warga') }}" class="text-decoration-none text-secondary small">
-            <i class="fa-solid fa-arrow-left me-1"></i>Kembali ke Data Warga
+    <div class="mb-3">
+        <a href="{{ route('data-warga') }}" class="sik-back-link">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>Kembali ke Data Warga</span>
         </a>
-        <h2 class="h4 fw-bold mt-3 mb-1">Edit Identitas Warga</h2>
-        <p class="page-description mb-0">Perbarui identitas {{ $warga->nama }}.</p>
+    </div>
+
+    <div class="sik-page-header">
+        <div>
+            <span class="sik-eyebrow">
+                <i class="bi bi-pencil-square"></i>Perbarui Data
+            </span>
+            <h2 class="sik-page-title">Edit Identitas Warga</h2>
+            <p class="sik-page-subtitle">Perbarui informasi kependudukan dan dokumen milik {{ $warga->nama }}.</p>
+        </div>
     </div>
 
     @if ($errors->any())
@@ -30,7 +39,13 @@
 
         <div class="card">
             <div class="card-body p-4">
-                <h3 class="h6 fw-bold mb-3">Identitas Pribadi</h3>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                    <div class="sik-icon-box-sm bg-primary-subtle text-primary fw-bold">1</div>
+                    <div>
+                        <h3 class="h6 fw-bold mb-0">Identitas Pribadi</h3>
+                        <small class="text-secondary">Data diri utama warga yang bersangkutan.</small>
+                    </div>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="nama" class="form-label small fw-semibold">Nama Lengkap</label>
@@ -86,6 +101,7 @@
                         <input id="no_hp" name="no_hp" type="tel" class="form-control"
                             value="{{ old('no_hp', $warga->no_hp) }}" maxlength="20"
                             placeholder="+628xxxxxxxxxx" required data-validation="phone">
+                        <small class="text-secondary d-block">Format wajib: diawali +62 diikuti 8–13 digit angka (contoh: +6281234567890).</small>
                         <small class="field-error text-danger d-block">@error('no_hp'){{ $message }}@enderror</small>
                     </div>
                     <div class="col-12 col-md-6">
@@ -137,7 +153,13 @@
 
         <div class="card mt-4">
             <div class="card-body p-4">
-                <h3 class="h6 fw-bold mb-3">Keluarga, Rumah, dan Dokumen</h3>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                    <div class="sik-icon-box-sm bg-success-subtle text-success fw-bold">2</div>
+                    <div>
+                        <h3 class="h6 fw-bold mb-0">Keluarga, Rumah, dan Dokumen</h3>
+                        <small class="text-secondary">Informasi domisili komplek serta dokumen pendukung.</small>
+                    </div>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="no_kk" class="form-label small fw-semibold">Nomor Kartu Keluarga</label>
@@ -207,40 +229,44 @@
                 <hr class="my-4">
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
-                        <label for="foto_ktp" class="form-label small fw-semibold">Ganti Dokumen KTP</label>
-                        @if ($dokumenKtp && filled($dokumenKtp->file_path))
-                            <div class="small mb-2">
-                                Dokumen saat ini:
-                                <a href="{{ route('dokumen.download', $dokumenKtp) }}">
-                                    {{ $dokumenKtp->nama_file ?: 'Unduh KTP' }}
-                                </a>
-                            </div>
-                        @else
-                            <div class="small text-secondary mb-2">Belum ada dokumen KTP.</div>
-                        @endif
-                        <input id="foto_ktp" type="file" name="foto_ktp" class="form-control"
-                            accept=".jpg,.jpeg,.png,.pdf">
-                        @error('foto_ktp')
-                            <small class="text-danger d-block">{{ $message }}</small>
-                        @enderror
+                        <div class="p-3 bg-light rounded-3 border h-100">
+                            <label for="foto_ktp" class="form-label small fw-semibold">Ganti Dokumen KTP</label>
+                            @if ($dokumenKtp && filled($dokumenKtp->file_path))
+                                <div class="small mb-2">
+                                    Dokumen saat ini:
+                                    <a href="{{ route('dokumen.download', $dokumenKtp) }}">
+                                        {{ $dokumenKtp->nama_file ?: 'Unduh KTP' }}
+                                    </a>
+                                </div>
+                            @else
+                                <div class="small text-secondary mb-2">Belum ada dokumen KTP.</div>
+                            @endif
+                            <input id="foto_ktp" type="file" name="foto_ktp" class="form-control"
+                                accept=".jpg,.jpeg,.png,.pdf">
+                            @error('foto_ktp')
+                                <small class="text-danger d-block">{{ $message }}</small>
+                            @enderror
+                        </div>
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="foto_kk" class="form-label small fw-semibold">Ganti Dokumen KK</label>
-                        @if ($dokumenKk && filled($dokumenKk->file_path))
-                            <div class="small mb-2">
-                                Dokumen saat ini:
-                                <a href="{{ route('dokumen.download', $dokumenKk) }}">
-                                    {{ $dokumenKk->nama_file ?: 'Unduh KK' }}
-                                </a>
-                            </div>
-                        @else
-                            <div class="small text-secondary mb-2">Belum ada dokumen KK.</div>
-                        @endif
-                        <input id="foto_kk" type="file" name="foto_kk" class="form-control"
-                            accept=".jpg,.jpeg,.png,.pdf">
-                        @error('foto_kk')
-                            <small class="text-danger d-block">{{ $message }}</small>
-                        @enderror
+                        <div class="p-3 bg-light rounded-3 border h-100">
+                            <label for="foto_kk" class="form-label small fw-semibold">Ganti Dokumen KK</label>
+                            @if ($dokumenKk && filled($dokumenKk->file_path))
+                                <div class="small mb-2">
+                                    Dokumen saat ini:
+                                    <a href="{{ route('dokumen.download', $dokumenKk) }}">
+                                        {{ $dokumenKk->nama_file ?: 'Unduh KK' }}
+                                    </a>
+                                </div>
+                            @else
+                                <div class="small text-secondary mb-2">Belum ada dokumen KK.</div>
+                            @endif
+                            <input id="foto_kk" type="file" name="foto_kk" class="form-control"
+                                accept=".jpg,.jpeg,.png,.pdf">
+                            @error('foto_kk')
+                                <small class="text-danger d-block">{{ $message }}</small>
+                            @enderror
+                        </div>
                     </div>
                 </div>
                 <small class="text-secondary d-block mt-2">Kosongkan unggahan jika dokumen tidak ingin diganti.</small>
@@ -248,9 +274,9 @@
         </div>
 
         <div class="d-flex justify-content-end gap-2 mt-4">
-            <a href="{{ route('data-warga') }}" class="btn btn-light border">Batal</a>
-            <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk me-1"></i>Simpan Perubahan
+            <a href="{{ route('data-warga') }}" class="btn btn-light border px-4">Batal</a>
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="fa-solid fa-floppy-disk"></i>Simpan Perubahan
             </button>
         </div>
     </form>

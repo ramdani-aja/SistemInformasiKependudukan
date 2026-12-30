@@ -5,68 +5,84 @@
 
 @section('content')
 <div class="container-fluid p-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="sik-page-header">
         <div>
-            <h1 class="h3 fw-bold mb-1">Kegiatan Lingkungan</h1>
-            <p class="text-secondary mb-0">Kelola dari dashboard Admin. Kegiatan yang dipublikasikan dapat dibaca warga di halaman beranda dan dashboard warga.</p>
+            <span class="sik-eyebrow bg-success-subtle text-success">
+                <i class="bi bi-calendar-event-fill"></i>Agenda Lingkungan
+            </span>
+            <h2 class="sik-page-title">Kegiatan Lingkungan</h2>
+            <p class="sik-page-subtitle">Kegiatan yang dipublikasikan akan tampil di halaman beranda dan dashboard warga.</p>
         </div>
         <a href="{{ route('admin.kegiatan.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg me-1"></i>Tambah Kegiatan
+            <i class="bi bi-plus-lg"></i>Tambah Kegiatan
         </a>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
-    <div class="card border-0">
+    <div class="card overflow-hidden">
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead class="table-light">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
                     <tr>
-                        <th>Foto</th>
+                        <th class="px-4">Foto</th>
                         <th>Nama Kegiatan</th>
                         <th>Tanggal</th>
                         <th>Lokasi</th>
                         <th>Status</th>
                         <th>Pembuat</th>
-                        <th class="text-end">Aksi</th>
+                        <th class="text-end px-4">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($kegiatan as $item)
                         <tr>
-                            <td>
+                            <td class="px-4">
                                 <img src="{{ route('kegiatan.photo', $item) }}" alt="Foto {{ $item->nama }}"
-                                    width="72" height="48" class="rounded object-fit-cover">
+                                    width="80" height="52" class="rounded-3 object-fit-cover border shadow-sm">
                             </td>
                             <td>
-                                <div class="fw-semibold">{{ $item->nama }}</div>
+                                <div class="fw-bold text-dark">{{ $item->nama }}</div>
                                 <div class="small text-secondary">{{ \Illuminate\Support\Str::limit($item->deskripsi, 90) }}</div>
                             </td>
-                            <td>{{ $item->tanggal->format('d M Y') }}</td>
-                            <td>{{ $item->lokasi }}</td>
+                            <td class="text-nowrap">
+                                <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">
+                                    <i class="bi bi-calendar3 me-1"></i>{{ $item->tanggal->format('d M Y') }}
+                                </span>
+                            </td>
+                            <td class="text-secondary small">
+                                <i class="bi bi-geo-alt text-primary me-1"></i>{{ $item->lokasi }}
+                            </td>
                             <td>
-                                <span class="badge {{ $item->status === 'published' ? 'text-bg-success' : 'text-bg-secondary' }}">
+                                <span class="badge rounded-pill px-2 py-1 {{ $item->status === 'published' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border' }}">
                                     {{ $item->status === 'published' ? 'Dipublikasikan' : 'Draft' }}
                                 </span>
                             </td>
-                            <td>{{ $item->user?->name ?? 'Akun dihapus' }}</td>
-                            <td class="text-end">
+                            <td class="text-secondary">{{ $item->user?->name ?? 'Akun dihapus' }}</td>
+                            <td class="text-end px-4">
                                 <div class="d-inline-flex gap-2">
-                                    <a href="{{ route('admin.kegiatan.edit', $item) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+                                    <a href="{{ route('admin.kegiatan.edit', $item) }}" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-pencil"></i>Edit
+                                    </a>
                                     <form action="{{ route('admin.kegiatan.destroy', $item) }}" method="POST"
                                         onsubmit="return confirm('Hapus kegiatan dan fotonya?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <i class="bi bi-trash"></i>Hapus
+                                        </button>
                                     </form>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-secondary py-4">Belum ada kegiatan.</td>
+                            <td colspan="7">
+                                <div class="sik-empty-state">
+                                    <div class="sik-empty-icon bg-success-subtle text-success">
+                                        <i class="bi bi-calendar-x"></i>
+                                    </div>
+                                    <p class="mb-0 fw-medium">Belum ada kegiatan yang dibuat.</p>
+                                </div>
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -74,6 +90,6 @@
         </div>
     </div>
 
-    <div class="mt-3">{{ $kegiatan->links() }}</div>
+    <div class="mt-4">{{ $kegiatan->links() }}</div>
 </div>
 @endsection

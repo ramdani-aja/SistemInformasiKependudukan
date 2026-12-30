@@ -20,6 +20,11 @@ Route::get('/', [UserController::class, 'home'])->name('home');
 Route::get('/kegiatan/{kegiatan}/foto', [KegiatanController::class, 'photo'])
     ->name('kegiatan.photo');
 
+Route::middleware(['IsLoggedIn', 'throttle:30,1'])->group(function () {
+    Route::get('/warga/search', [UserController::class, 'searchWarga'])
+        ->name('warga.search');
+});
+
 /*
 |--------------------------------------------------------------------------
 | HALAMAN GUEST (LOGIN & REGISTRASI)

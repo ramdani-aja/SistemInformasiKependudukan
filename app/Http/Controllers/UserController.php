@@ -10,9 +10,12 @@ use App\Models\User;
 use App\Models\Warga;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
@@ -23,11 +26,26 @@ class UserController extends Controller
             'password' => ['required'],
         ]);
 
+        $throttleKey = Str::lower($credentials['email']).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()
+                ->withErrors(['email' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik."])
+                ->onlyInput('email');
+        }
+
         if (! Auth::attempt($credentials)) {
+            RateLimiter::hit($throttleKey, 60);
+
             return back()
                 ->withErrors(['email' => 'Email atau password salah.'])
                 ->onlyInput('email');
         }
+
+        RateLimiter::clear($throttleKey);
+
 
         $user = Auth::user();
 
@@ -59,10 +77,10 @@ class UserController extends Controller
 
         if ($user->role === 'admin') {
             $dashboardRoute = 'dashboard';
-            $welcomeMessage = 'Selamat datang, Administrator RT 05/11!';
+            $welcomeMessage = 'Selamat datang, Administrator RT 04/11!';
         } else {
             $dashboardRoute = 'warga.dashboard';
-            $welcomeMessage = 'Selamat datang, Warga RT 05/11!';
+            $welcomeMessage = 'Selamat datang, Warga RT 04/11!';
         }
 
         return redirect()
@@ -110,7 +128,7 @@ class UserController extends Controller
             $kepalaKeluarga = Warga::where('nik', $data['nik'])->first();
 
             if (! $kepalaKeluarga) {
-                return 'NIK tidak terdaftar sebagai warga RT 05/11.';
+                return 'NIK tidak terdaftar sebagai warga RT 04/11.';
             }
 
             if ($kepalaKeluarga->hubungan_keluarga !== 'Kepala Keluarga') {
@@ -284,18 +302,40 @@ class UserController extends Controller
             ->take(6)
             ->get();
 
-        if ($request->filled('cari')) {
-            $hasilWarga = Warga::with('keluarga.rumah.komplek')
-                ->where('nama', 'like', '%'.$request->input('cari').'%')
-                ->get()
-                ->map(fn (Warga $warga) => [
-                    'nama' => $warga->nama,
-                    'komplek' => $warga->keluarga?->rumah?->komplek?->nama_komplek
-                        ?? 'Belum diketahui',
-                ]);
-        }
+        return view('home', compact('hasilWarga', 'pengumuman', 'kegiatan', 'totalWarga', 'totalKeluarga', 'totalRumah', 'totalKegiatan') + ['searchPerformed' => false]);
+    }
 
-        return view('home', compact('hasilWarga', 'pengumuman', 'kegiatan', 'totalWarga', 'totalKeluarga', 'totalRumah', 'totalKegiatan'));
+    public function searchWarga(Request $request): View
+    {
+        abort_unless(in_array($request->user()->role, ['admin', 'warga'], true)
+            && $request->user()->status === 'active', 403);
+
+        $validated = $request->validate([
+            'cari' => ['required', 'string', 'min:2', 'max:100'],
+        ]);
+
+        $hasilWarga = Warga::query()
+            ->select(['id', 'keluarga_id', 'nama'])
+            ->with(['keluarga.rumah.komplek:id,nama_komplek'])
+            ->where('nama', 'like', '%'.trim($validated['cari']).'%')
+            ->orderBy('nama')
+            ->limit(25)
+            ->get()
+            ->map(fn (Warga $warga): array => [
+                'nama' => $warga->nama,
+                'komplek' => $warga->keluarga?->rumah?->komplek?->nama_komplek ?? 'Belum diketahui',
+            ]);
+
+        return view('home', [
+            'hasilWarga' => $hasilWarga,
+            'pengumuman' => Pengumuman::with('user')->where('status', 'published')->latest('published_at')->take(5)->get(),
+            'kegiatan' => Kegiatan::with('user')->publishedInDisplayOrder()->take(6)->get(),
+            'totalWarga' => Warga::count(),
+            'totalKeluarga' => Keluarga::count(),
+            'totalRumah' => Rumah::count(),
+            'totalKegiatan' => Kegiatan::count(),
+            'searchPerformed' => true,
+        ]);
     }
 
     public function wargaDashboard(Request $request)

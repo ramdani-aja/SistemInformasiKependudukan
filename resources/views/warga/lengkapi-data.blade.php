@@ -5,12 +5,21 @@
 
 @section('content')
 <div class="container py-4">
-    <div class="mb-4">
-        <a href="{{ route('warga.dashboard') }}" class="text-decoration-none text-secondary small">
-            <i class="fa-solid fa-arrow-left me-1"></i>Kembali ke Dashboard Warga
+    <div class="mb-3">
+        <a href="{{ route('warga.dashboard') }}" class="sik-back-link">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>Kembali ke Dashboard Warga</span>
         </a>
-        <h2 class="h4 fw-bold mt-3 mb-1">Formulir Pelengkapan Data Keluarga</h2>
-        <p class="text-secondary mb-0">Lengkapi data anggota keluarga, upload dokumen Kartu Keluarga (KK), serta KTP masing-masing anggota keluarga (Ayah, Ibu, Anak).</p>
+    </div>
+
+    <div class="sik-page-header">
+        <div>
+            <span class="sik-eyebrow">
+                <i class="bi bi-card-checklist"></i>Pendataan Mandiri
+            </span>
+            <h2 class="sik-page-title">Formulir Pelengkapan Data Keluarga</h2>
+            <p class="sik-page-subtitle">Lengkapi data anggota keluarga, upload dokumen Kartu Keluarga (KK), serta KTP masing-masing anggota keluarga (Ayah, Ibu, Anak).</p>
+        </div>
     </div>
 
     @if ($errors->any())
@@ -26,11 +35,17 @@
 
     <form action="{{ route('warga.lengkapi-data.store') }}" method="POST" enctype="multipart/form-data">
         @csrf
-        
+
         {{-- KEPALA KELUARGA --}}
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card mb-4">
             <div class="card-body p-4">
-                <h5 class="fw-bold mb-3">1. Data Kepala Keluarga (Ayah)</h5>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                    <div class="sik-icon-box-sm bg-primary-subtle text-primary fw-bold">1</div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Data Kepala Keluarga (Ayah)</h5>
+                        <small class="text-secondary">Identitas utama kepala keluarga beserta dokumen KTP.</small>
+                    </div>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label class="form-label small fw-semibold">Nama Lengkap</label>
@@ -75,18 +90,26 @@
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">Upload KTP Kepala Keluarga (Ayah)</label>
-                        <input type="file" name="kepala[foto_ktp]" class="form-control" accept="image/*,.pdf">
-                        <small class="text-secondary">Format: JPG, PNG, PDF (Maks. 2MB)</small>
+                        <div class="p-3 bg-light rounded-3 border">
+                            <label class="form-label small fw-semibold">Upload KTP Kepala Keluarga (Ayah)</label>
+                            <input type="file" name="kepala[foto_ktp]" class="form-control" accept="image/*,.pdf">
+                            <small class="text-secondary d-block mt-1">Format: JPG, PNG, PDF (Maks. 2MB)</small>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
         {{-- PASANGAN / IBU --}}
-        <div id="section-pasangan" class="card border-0 shadow-sm rounded-4 mb-4" style="display: none;">
+        <div id="section-pasangan" class="card mb-4" style="display: none;">
             <div class="card-body p-4">
-                <h5 class="fw-bold mb-3">2. Identitas Pasangan (Ibu / Istri)</h5>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                    <div class="sik-icon-box-sm bg-success-subtle text-success fw-bold">2</div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Identitas Pasangan (Ibu / Istri)</h5>
+                        <small class="text-secondary">Data diri pasangan yang tercatat dalam Kartu Keluarga.</small>
+                    </div>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label class="form-label small fw-semibold">Nama Lengkap Pasangan</label>
@@ -120,24 +143,32 @@
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">Upload KTP Pasangan (Ibu)</label>
-                        <input type="file" name="pasangan[foto_ktp]" class="form-control" accept="image/*,.pdf">
-                        <small class="text-secondary">Format: JPG, PNG, PDF (Maks. 2MB)</small>
+                        <div class="p-3 bg-light rounded-3 border">
+                            <label class="form-label small fw-semibold">Upload KTP Pasangan (Ibu)</label>
+                            <input type="file" name="pasangan[foto_ktp]" class="form-control" accept="image/*,.pdf">
+                            <small class="text-secondary d-block mt-1">Format: JPG, PNG, PDF (Maks. 2MB)</small>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
         {{-- ANAK --}}
-        <div id="section-anak" class="card border-0 shadow-sm rounded-4 mb-4" style="display: none;">
+        <div id="section-anak" class="card mb-4" style="display: none;">
             <div class="card-body p-4">
-                <h5 class="fw-bold mb-3">3. Data Anak</h5>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                    <div class="sik-icon-box-sm bg-warning-subtle text-warning fw-bold">3</div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Data Anak</h5>
+                        <small class="text-secondary">Tambahkan data anak apabila terdapat anak dalam keluarga.</small>
+                    </div>
+                </div>
                 <div id="daftar-anak">
                     @php $anakList = old('anak', $anak ?? []); @endphp
                     @foreach($anakList as $index => $item)
-                        <div class="border rounded-3 p-3 mb-3 anak-item">
-                            <div class="d-flex justify-content-between mb-3">
-                                <h6 class="fw-semibold mb-0">Anak #{{ $index + 1 }}</h6>
+                        <div class="border rounded-3 p-3 mb-3 bg-light-subtle anak-item">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold mb-0">Anak #{{ $index + 1 }}</h6>
                                 <button type="button" class="btn btn-sm btn-outline-danger hapus-anak">Hapus</button>
                             </div>
                             <div class="row g-3">
@@ -170,20 +201,28 @@
                     @endforeach
                 </div>
                 <button type="button" id="tambah-anak" class="btn btn-outline-primary btn-sm mt-2">
-                    <i class="fa-solid fa-plus me-1"></i> Tambah Data Anak
+                    <i class="fa-solid fa-plus"></i>Tambah Data Anak
                 </button>
             </div>
         </div>
 
         {{-- UPLOAD KARTU KELUARGA (KK) --}}
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card mb-4">
             <div class="card-body p-4">
-                <h5 class="fw-bold mb-3">4. Dokumen Kartu Keluarga (KK)</h5>
+                <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                    <div class="sik-icon-box-sm bg-info-subtle text-info fw-bold">4</div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Dokumen Kartu Keluarga (KK)</h5>
+                        <small class="text-secondary">Unggah foto atau scan Kartu Keluarga resmi.</small>
+                    </div>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">Upload Foto / Scan Kartu Keluarga (KK)</label>
-                        <input type="file" name="foto_kk" class="form-control" accept="image/*,.pdf">
-                        <small class="text-secondary">Format: JPG, PNG, PDF (Maks. 2MB)</small>
+                        <div class="p-3 bg-light rounded-3 border">
+                            <label class="form-label small fw-semibold">Upload Foto / Scan Kartu Keluarga (KK)</label>
+                            <input type="file" name="foto_kk" class="form-control" accept="image/*,.pdf">
+                            <small class="text-secondary d-block mt-1">Format: JPG, PNG, PDF (Maks. 2MB)</small>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -192,7 +231,7 @@
         <div class="d-flex justify-content-end gap-2">
             <a href="{{ route('warga.dashboard') }}" class="btn btn-light border px-4">Batal</a>
             <button type="submit" class="btn btn-primary px-4">
-                <i class="bi bi-send me-1"></i> Ajukan Data ke Admin RT
+                <i class="bi bi-send"></i>Ajukan Data ke Admin RT
             </button>
         </div>
     </form>
@@ -224,9 +263,9 @@ document.addEventListener('DOMContentLoaded', function () {
     tombolTambahAnak.addEventListener('click', function () {
         anakIndex++;
         daftarAnak.insertAdjacentHTML('beforeend', `
-            <div class="border rounded-3 p-3 mb-3 anak-item">
-                <div class="d-flex justify-content-between mb-3">
-                    <h6 class="fw-semibold mb-0">Anak #${anakIndex}</h6>
+            <div class="border rounded-3 p-3 mb-3 bg-light-subtle anak-item">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0">Anak #${anakIndex}</h6>
                     <button type="button" class="btn btn-sm btn-outline-danger hapus-anak">Hapus</button>
                 </div>
                 <div class="row g-3">

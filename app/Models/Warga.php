@@ -23,6 +23,7 @@ class Warga extends Model
         'asal_warga',
         'asal_daerah',
         'tahun_mulai_tinggal',
+        'status_data',
     ];
 
     protected $casts = [

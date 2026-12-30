@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Data Warga RT 05/11</title>
+    <title>Laporan Data Warga RT 04/11</title>
     <style>
         @page {
             size: A4 portrait;
@@ -114,7 +114,7 @@
 </head>
 <body onload="window.print()">
     <header class="report-header">
-        <h1>Laporan Data Warga RT 05/11</h1>
+        <h1>Laporan Data Warga RT 04/11</h1>
         <p>Sistem Informasi Kependudukan</p>
         <p>Tanggal ekspor: {{ $exportedAt->format('d-m-Y H:i') }}</p>
     </header>

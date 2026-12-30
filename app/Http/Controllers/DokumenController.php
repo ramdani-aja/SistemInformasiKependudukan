@@ -6,6 +6,7 @@ use App\Models\Dokumen;
 use App\Models\Keluarga;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class DokumenController extends Controller
@@ -23,7 +24,7 @@ class DokumenController extends Controller
             abort(404);
         }
 
-        return $disk->download($path, $dokumen->nama_file ?? basename($path));
+        return $disk->download($path, $this->safeDownloadName($dokumen->nama_file, $path));
     }
 
     public function downloadFamilyCard(Keluarga $keluarga)
@@ -40,7 +41,19 @@ class DokumenController extends Controller
             abort(404);
         }
 
-        return $disk->download($path, basename($path));
+        return $disk->download($path, $this->safeDownloadName($keluarga->dokumen_kk, $path));
+    }
+
+    private function safeDownloadName(?string $name, string $path): string
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $baseName = pathinfo($name ?: basename($path), PATHINFO_FILENAME);
+        $baseName = Str::of($baseName)
+            ->replaceMatches('/[^A-Za-z0-9 _.-]+/', '')
+            ->squish()
+            ->trim(' .');
+
+        return ($baseName->isNotEmpty() ? $baseName->toString() : 'dokumen').($extension ? '.'.$extension : '');
     }
 
     public function destroy(Dokumen $dokumen): RedirectResponse

@@ -15,6 +15,8 @@ class Keluarga extends Model
         'no_kk',
         'nama_kk',
         'dokumen_kk',
+        'status_pendataan',
+        'catatan_admin',
     ];
 
     public function rumah()

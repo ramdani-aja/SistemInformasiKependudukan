@@ -397,7 +397,7 @@ class WargaController extends Controller
         Dokumen::create([
             ...$pemilik,
             'jenis_dokumen' => $jenis,
-            'nama_file' => $file->getClientOriginalName(),
+            'nama_file' => $this->safeOriginalFileName($file),
             'file_path' => $path,
         ]);
     }
@@ -421,7 +421,7 @@ class WargaController extends Controller
         $pathLama = $dokumen?->file_path;
         $dataDokumen = [
             'jenis_dokumen' => $jenis,
-            'nama_file' => $file->getClientOriginalName(),
+            'nama_file' => $this->safeOriginalFileName($file),
             'file_path' => $path,
         ];
 
@@ -435,6 +435,16 @@ class WargaController extends Controller
         }
 
         return $pathLama;
+    }
+
+    private function safeOriginalFileName(UploadedFile $file): string
+    {
+        $extension = strtolower($file->getClientOriginalExtension());
+        $baseName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $baseName = preg_replace('/[^A-Za-z0-9 _.-]+/', '', $baseName) ?: 'dokumen';
+        $baseName = trim(preg_replace('/\s+/', ' ', $baseName), ' .');
+
+        return ($baseName !== '' ? $baseName : 'dokumen').($extension ? '.'.$extension : '');
     }
 
     private function deleteStoredFiles(array $filePaths): bool
@@ -717,10 +727,10 @@ class WargaController extends Controller
         ]);
 
         DB::beginTransaction();
+        $filePaths = [];
+        $oldFilePaths = [];
 
         try {
-            $filePaths = [];
-
             // 1. Update Kepala Keluarga
             $kepala = Warga::where('keluarga_id', $keluarga->id)
                 ->where('hubungan_keluarga', 'Kepala Keluarga')
@@ -739,12 +749,15 @@ class WargaController extends Controller
                 ]);
 
                 if ($request->hasFile('kepala.foto_ktp')) {
-                    $path = $request->file('kepala.foto_ktp')->store('dokumen-warga', 'public');
-                    $filePaths[] = $path;
-                    Dokumen::updateOrCreate(
-                        ['warga_id' => $kepala->id, 'jenis_dokumen' => 'KTP'],
-                        ['nama_file' => $request->file('kepala.foto_ktp')->getClientOriginalName(), 'file_path' => $path]
+                    $oldPath = $this->replaceDocument(
+                        $request->file('kepala.foto_ktp'),
+                        'KTP',
+                        ['warga_id' => $kepala->id],
+                        $filePaths
                     );
+                    if ($oldPath) {
+                        $oldFilePaths[] = $oldPath;
+                    }
                 }
             }
 
@@ -767,19 +780,45 @@ class WargaController extends Controller
                 );
 
                 if ($request->hasFile('pasangan.foto_ktp')) {
-                    $path = $request->file('pasangan.foto_ktp')->store('dokumen-warga', 'public');
-                    $filePaths[] = $path;
-                    Dokumen::updateOrCreate(
-                        ['warga_id' => $pasangan->id, 'jenis_dokumen' => 'KTP'],
-                        ['nama_file' => $request->file('pasangan.foto_ktp')->getClientOriginalName(), 'file_path' => $path]
+                    $oldPath = $this->replaceDocument(
+                        $request->file('pasangan.foto_ktp'),
+                        'KTP',
+                        ['warga_id' => $pasangan->id],
+                        $filePaths
                     );
+                    if ($oldPath) {
+                        $oldFilePaths[] = $oldPath;
+                    }
                 }
             } else {
+                $pasanganLama = Warga::with('dokumen')
+                    ->where('keluarga_id', $keluarga->id)
+                    ->where('hubungan_keluarga', 'Pasangan')
+                    ->get();
+                foreach ($pasanganLama as $itemPasangan) {
+                    foreach ($itemPasangan->dokumen as $dok) {
+                        if ($dok->file_path) {
+                            $oldFilePaths[] = $dok->file_path;
+                        }
+                    }
+                }
                 Warga::where('keluarga_id', $keluarga->id)->where('hubungan_keluarga', 'Pasangan')->delete();
             }
 
             // 3. Anak
+            $anakLama = Warga::with('dokumen')
+                ->where('keluarga_id', $keluarga->id)
+                ->where('hubungan_keluarga', 'Anak')
+                ->get();
+            foreach ($anakLama as $itemAnak) {
+                foreach ($itemAnak->dokumen as $dok) {
+                    if ($dok->file_path) {
+                        $oldFilePaths[] = $dok->file_path;
+                    }
+                }
+            }
             Warga::where('keluarga_id', $keluarga->id)->where('hubungan_keluarga', 'Anak')->delete();
+
             if (! empty($data['anak'])) {
                 foreach ($data['anak'] as $index => $item) {
                     if (! empty($item['nama'])) {
@@ -794,14 +833,12 @@ class WargaController extends Controller
                         ]);
 
                         if ($request->hasFile("anak.{$index}.foto_ktp")) {
-                            $path = $request->file("anak.{$index}.foto_ktp")->store('dokumen-warga', 'public');
-                            $filePaths[] = $path;
-                            Dokumen::create([
-                                'warga_id' => $anakItem->id,
-                                'jenis_dokumen' => 'KTP',
-                                'nama_file' => $request->file("anak.{$index}.foto_ktp")->getClientOriginalName(),
-                                'file_path' => $path,
-                            ]);
+                            $this->storeDocument(
+                                $request->file("anak.{$index}.foto_ktp"),
+                                'KTP',
+                                ['warga_id' => $anakItem->id],
+                                $filePaths
+                            );
                         }
                     }
                 }
@@ -809,12 +846,15 @@ class WargaController extends Controller
 
             // 4. Upload dokumen KK
             if ($request->hasFile('foto_kk')) {
-                $path = $request->file('foto_kk')->store('dokumen-warga', 'public');
-                $filePaths[] = $path;
-                Dokumen::updateOrCreate(
-                    ['keluarga_id' => $keluarga->id, 'jenis_dokumen' => 'KK'],
-                    ['nama_file' => $request->file('foto_kk')->getClientOriginalName(), 'file_path' => $path]
+                $oldPath = $this->replaceDocument(
+                    $request->file('foto_kk'),
+                    'KK',
+                    ['keluarga_id' => $keluarga->id],
+                    $filePaths
                 );
+                if ($oldPath) {
+                    $oldFilePaths[] = $oldPath;
+                }
             }
 
             // 5. Update status pendataan keluarga menjadi 'diajukan'
@@ -825,11 +865,20 @@ class WargaController extends Controller
 
             DB::commit();
 
+            foreach (array_unique($oldFilePaths) as $oldPath) {
+                if (! Dokumen::where('file_path', $oldPath)->exists()
+                    && ! Keluarga::where('dokumen_kk', $oldPath)->exists()
+                    && Storage::disk('public')->exists($oldPath)) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+            }
+
             return redirect()
                 ->route('warga.dashboard')
                 ->with('success', 'Data keluarga berhasil dilengkapi dan diajukan ke Admin untuk diverifikasi.');
         } catch (\Throwable $e) {
             DB::rollBack();
+            $this->deleteStoredFiles($filePaths);
 
             return back()->withErrors(['error' => 'Gagal menyimpan data: '.$e->getMessage()])->withInput();
         }
@@ -956,7 +1005,7 @@ class WargaController extends Controller
             $headers = array_merge($headers, $fields);
         }
 
-        $fileName = 'data-warga-rt0511-'.now()->format('Y-m-d').'.csv';
+        $fileName = 'data-warga-rt0411-'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($records, $headers): void {
             $file = fopen('php://output', 'w');

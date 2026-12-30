@@ -6,18 +6,22 @@
 @section('content')
 <div class="container py-4">
     <div class="mb-3">
-        <a href="{{ route('warga.pengumuman.index') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i>Kembali ke Pengumuman
+        <a href="{{ route('warga.pengumuman.index') }}" class="sik-back-link">
+            <i class="bi bi-arrow-left"></i>
+            <span>Kembali ke Pengumuman</span>
         </a>
     </div>
 
-    <article class="card border-0 shadow-sm rounded-4">
+    <article class="card overflow-hidden">
+        <div style="height: 5px; background: linear-gradient(90deg, #1d4ed8, #3b82f6);"></div>
         <div class="card-body p-4 p-md-5">
-            <small class="text-secondary d-block mb-2">
-                {{ $pengumuman->published_at?->format('d M Y') ?? $pengumuman->created_at?->format('d M Y') }}
-            </small>
+            <div class="mb-3">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
+                    <i class="bi bi-clock me-1"></i>{{ $pengumuman->published_at?->format('d M Y') ?? $pengumuman->created_at?->format('d M Y') }}
+                </span>
+            </div>
             <h1 class="h2 fw-bold text-dark mb-4">{{ $pengumuman->judul }}</h1>
-            <div class="text-secondary" style="white-space: pre-line;">{{ $pengumuman->isi }}</div>
+            <div class="text-secondary" style="white-space: pre-line; line-height: 1.75;">{{ $pengumuman->isi }}</div>
         </div>
     </article>
 </div>

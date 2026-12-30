@@ -7,6 +7,10 @@
 
     <title>@yield('title', 'SIK RT 04/11')</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
@@ -17,11 +21,14 @@
             --sik-muted: #64748b;
             --sik-primary: #2563eb;
             --sik-primary-dark: #1d4ed8;
+            --sik-primary-soft: #eff6ff;
             --sik-canvas: #f4f7fb;
+            --sik-surface: #ffffff;
             --sik-border: #e4eaf2;
             --sik-sidebar: #142238;
             --sik-radius: 16px;
-            --sik-shadow: 0 8px 24px rgba(24, 39, 62, .06);
+            --sik-shadow: 0 4px 20px rgba(24, 39, 62, .05);
+            --sik-shadow-hover: 0 14px 32px rgba(21, 40, 72, .09);
         }
 
         * {
@@ -36,9 +43,21 @@
             margin: 0;
             background: var(--sik-canvas);
             color: var(--sik-ink);
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
             font-size: 15px;
             line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        h1, h2, h3, h4, h5, h6,
+        .page-title,
+        .topbar-title,
+        .resident-title,
+        .display-4,
+        .display-5,
+        .display-6 {
+            font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
         }
 
         a,
@@ -264,9 +283,11 @@
         }
 
         .card {
+            background: var(--sik-surface);
             border: 1px solid var(--sik-border) !important;
             border-radius: var(--sik-radius) !important;
             box-shadow: var(--sik-shadow);
+            transition: box-shadow .2s ease, border-color .2s ease;
         }
 
         .card-body {
@@ -282,11 +303,174 @@
             border-radius: var(--sik-radius) var(--sik-radius) 0 0;
         }
 
+        .sik-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 999px;
+            background: var(--sik-primary-soft);
+            color: var(--sik-primary);
+            font-size: .72rem;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .sik-page-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .sik-page-title {
+            color: var(--sik-ink);
+            font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+            font-weight: 800;
+            letter-spacing: -.03em;
+            margin-bottom: 4px;
+        }
+
+        .sik-page-subtitle {
+            color: var(--sik-muted);
+            font-size: .92rem;
+            margin-bottom: 0;
+        }
+
+        .sik-stat-card {
+            position: relative;
+            overflow: hidden;
+            transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+        }
+
+        .sik-stat-card:hover {
+            transform: translateY(-3px);
+            border-color: #c7d9fb !important;
+            box-shadow: var(--sik-shadow-hover);
+        }
+
+        .sik-icon-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            flex: 0 0 48px;
+            border-radius: 13px;
+            font-size: 1.2rem;
+        }
+
+        .sik-icon-box-sm {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            flex: 0 0 38px;
+            border-radius: 10px;
+            font-size: 1rem;
+        }
+
+        .sik-avatar-initial {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 50%;
+            background: var(--sik-primary-soft);
+            color: var(--sik-primary);
+            border: 1px solid #dbeafe;
+            font-weight: 700;
+            font-size: .9rem;
+        }
+
+        .sik-kv-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .sik-kv-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 6px 16px;
+            padding: 10px 14px;
+            border-radius: 11px;
+            background: #f8fafd;
+            border: 1px solid #edf2f7;
+        }
+
+        .sik-kv-label {
+            color: var(--sik-muted);
+            font-size: .82rem;
+            font-weight: 600;
+        }
+
+        .sik-kv-value {
+            color: var(--sik-ink);
+            font-size: .9rem;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .sik-empty-state {
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--sik-muted);
+        }
+
+        .sik-empty-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            margin-bottom: 12px;
+            border-radius: 16px;
+            background: var(--sik-primary-soft);
+            color: var(--sik-primary);
+            font-size: 1.5rem;
+        }
+
+        .sik-back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px 6px 8px;
+            border-radius: 999px;
+            background: #fff;
+            border: 1px solid var(--sik-border);
+            color: var(--sik-ink);
+            font-size: .85rem;
+            font-weight: 600;
+            text-decoration: none;
+            box-shadow: 0 2px 8px rgba(24, 39, 62, .04);
+            transition: transform .16s ease, border-color .16s ease, color .16s ease;
+        }
+
+        .sik-back-link:hover {
+            transform: translateX(-2px);
+            border-color: #bfdbfe;
+            color: var(--sik-primary);
+        }
+
         .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
             min-height: 40px;
             border-radius: 10px;
             font-weight: 600;
-            transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+            cursor: pointer;
+            transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease;
         }
 
         .btn:hover {
@@ -296,12 +480,14 @@
         .btn-primary {
             border-color: var(--sik-primary);
             background-color: var(--sik-primary);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, .18);
         }
 
         .btn-primary:hover,
         .btn-primary:focus {
             border-color: var(--sik-primary-dark);
             background-color: var(--sik-primary-dark);
+            box-shadow: 0 6px 16px rgba(29, 78, 216, .24);
         }
 
         .btn-sm {
@@ -331,10 +517,8 @@
             min-height: 110px;
         }
 
-        .input-group > .form-control,
-        .input-group > .form-select,
-        .input-group > .input-group-text {
-            border-radius: 10px;
+        .input-group {
+            --bs-border-radius: 10px;
         }
 
         .table-responsive {
@@ -348,22 +532,36 @@
         }
 
         .table > :not(caption) > * > * {
-            padding-top: .82rem;
-            padding-bottom: .82rem;
+            padding-top: .88rem;
+            padding-bottom: .88rem;
         }
 
         .table thead th {
+            background: #f8fafc;
             color: #526176;
-            font-size: .76rem;
+            font-size: .74rem;
             font-weight: 700;
-            letter-spacing: .035em;
+            letter-spacing: .04em;
             text-transform: uppercase;
             white-space: nowrap;
+            border-bottom: 1px solid var(--sik-border);
         }
 
         .badge {
             font-weight: 600;
             letter-spacing: .01em;
+        }
+
+        .sik-glass-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, .14);
+            border: 1px solid rgba(255, 255, 255, .24);
+            backdrop-filter: blur(8px);
+            color: #fff;
         }
 
         .alert {
